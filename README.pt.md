@@ -90,6 +90,13 @@ tirem violam a licença (secção 7(b)).
 Também assenta no trabalho de outras pessoas, creditadas em [CREDITS.md](CREDITS.md): o mapa das funções do jogo do
 VIper (contribuição Whiplash, LGPL), a tabela de nativas do rage.tools, a NativeDB do ScriptHook VI (CC BY 4.0) e o motor VIctory.
 
+## Aviso legal
+
+Este repositório e as versões não têm ficheiros de nenhum jogo, nem nada extraído de um jogo: só o nosso código. Precisas
+da tua **própria cópia legal** do jogo; este projeto não fornece nenhuma nem ajuda a obtê-la. Só para um jogador.
+"Xbox" é uma marca da Microsoft; os outros nomes pertencem aos seus donos. Sem ligação nem aprovação da Microsoft ou de
+qualquer editora de jogos. Titulares de direitos: vejam o [LEGAL.md](LEGAL.md) para nos contactar.
+
 ## Comunidade
 
 Dúvidas, bugs, ideias: **[discord.gg/gtaport](https://discord.gg/gtaport)**.

@@ -90,6 +90,13 @@ take them out break the license (section 7(b)).
 It also stands on other people's work, credited in [CREDITS.md](CREDITS.md): VIper's map of the game's functions
 (Whiplash contribution, LGPL), rage.tools' native handler table, ScriptHook VI's NativeDB (CC BY 4.0) and the VIctory engine.
 
+## Legal
+
+No game files are in this repository or in its releases, and nothing extracted from a game: only our own code. You need
+your **own legally obtained copy** of the game; this project does not provide one or help to get one. Single player only.
+"Xbox" is a trademark of Microsoft; every other name belongs to its owner. Not affiliated with or endorsed by Microsoft or
+any game publisher. Rights holders: see [LEGAL.md](LEGAL.md) to reach us.
+
 ## Community
 
 Questions, bugs, ideas: **[discord.gg/gtaport](https://discord.gg/gtaport)**.

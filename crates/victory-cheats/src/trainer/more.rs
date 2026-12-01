@@ -3,7 +3,7 @@
 //! slow motion and clearing the area.
 //!
 //! The map is VIper's again (the Whiplash contribution, `viper-layout/src/game.rs` and
-//! `viper-rt/src/engine.rs`, LGPL, `game_scarlett_master.exe` 1.0.2.1): only addresses and offsets are
+//! `viper-rt/src/engine.rs`, LGPL, the game's executable, version 1.0.2.1): only addresses and offsets are
 //! taken, every function is compared with the bytes VIper expects at [`super::install`], and a cheat whose
 //! functions moved is off. Everything here runs on the game's thread, in the trainer's hook.
 
@@ -66,7 +66,7 @@ const SET_POSITION_SLOT: Site = Site { name: "SET_POSITION_SLOT", rva: 0, bytes:
 // entity is 16 bytes (two cells), as ENTITY_TO_SCRIPT_HANDLE writes it. Each handler starts by checking the
 // argument count (`cmp dword ptr [rcx+10h], 0`) and holds its own 64-bit hash, which it writes on error: both
 // are checked at install, so a handler that moved turns its cheat off. Handlers and names from rage.tools'
-// table for this build (github.com/ragetools/rage.tools, data/gta6/handlers.tsv) and the NativeDB of
+// table for this build (github.com/ragetools/rage.tools, its handler table for this build) and the NativeDB of
 // ScriptHook VI (github.com/adraenor/scripthook-vi, CC BY 4.0), which called the non-async ones the same way.
 
 /// A native: its handler's offset in the image and the hash the handler holds.
@@ -111,7 +111,7 @@ const COLLECTIONS: [u32; 26] = [
     0xA44F_E437, 0x514C_6E15, 0xAD84_84F0, 0xF522_A594, 0x1C4D_8EFB, 0x7048_5B49, 0x73AE_481A, 0x4260_2354, 0xA0C8_8F2D,
     0xB718_0766, 0xD770_8FAD, 0xEDB7_C986, 0x0CA7_21B8, 0xA56B_09F2, 0xF739_D07E, 0x8C64_6009, 0x9311_19C0,
 ];
-/// SET_PED_COMBAT_ATTRIBUTES: always fight, and fight armed people when unarmed (their numbers in GTA V's list).
+/// SET_PED_COMBAT_ATTRIBUTES: always fight, and fight armed people when unarmed (the numbers the scripts use).
 const ALWAYS_FIGHT: u64 = 46;
 const FIGHT_ARMED_WHEN_UNARMED: u64 = 5;
 
@@ -1477,13 +1477,13 @@ mod tests {
 
     #[test]
     fn places_are_read_back() {
-        let p = parse_places("# x\nHome | 1.5 -2 30\nbad line\nNo z | 1 2\nLucia's car | 10 20 3 # note\n");
-        assert_eq!(p, vec![("HOME".to_owned(), [1.5, -2.0, 30.0]), ("LUCIAS CAR".to_owned(), [10.0, 20.0, 3.0])]);
+        let p = parse_places("# x\nHome | 1.5 -2 30\nbad line\nNo z | 1 2\nFriend's car | 10 20 3 # note\n");
+        assert_eq!(p, vec![("HOME".to_owned(), [1.5, -2.0, 30.0]), ("FRIENDS CAR".to_owned(), [10.0, 20.0, 3.0])]);
     }
 
     #[test]
     fn names_fit_the_menu_font() {
-        assert_eq!(clean("Bravado Banshee"), "BRAVADO BANSHEE");
+        assert_eq!(clean("Fast  red car"), "FAST RED CAR");
         assert_eq!(clean("Game's   cheat"), "GAMES CHEAT");
         assert_eq!(clean("Café_Racer"), "CAF RACER");
     }

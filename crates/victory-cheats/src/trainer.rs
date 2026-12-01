@@ -3,7 +3,7 @@
 //!
 //! The map of the game's functions is VIper's, the trainer of the Whiplash contribution
 //! (github.com/Ancient-Souzou/Whiplash-Contribution, `trainer/crates/viper-layout/src/game.rs`, LGPL,
-//! for `game_scarlett_master.exe` 1.0.2.1). Only addresses and offsets are taken; the code is ours.
+//! for the game's executable, version 1.0.2.1). Only addresses and offsets are taken; the code is ours.
 //! Every function used here is compared with the bytes VIper expects before anything is called, so
 //! another build of the game turns off only the cheats whose functions moved, instead of crashing.
 //!
@@ -17,7 +17,7 @@
 //! - invincibility also gets the player up when downed and keeps the health full, for the hits that skip
 //!   the damage multipliers (falls, scripted damage);
 //! - never wanted and every other switch are applied again twice a second and on every new player ped
-//!   (a death, Jason/Lucia), so a mission that resets them does not undo them;
+//!   (a death, a change of character), so a mission that resets them does not undo them;
 //! - `VICTORY_TRAINER=0` leaves the game's code untouched.
 
 use std::path::{Path, PathBuf};
@@ -925,7 +925,7 @@ impl Work {
                     // Hits that skip the multipliers (falls, scripted damage): get up, fill the health.
                     if works(Action::Heal.needs()) {
                         let downed = game!(PED_DEATH_STATE, fn(u32) -> u8)(entity_id(ped)) == DOWNED;
-                        // The game's own maximum (170 for Jason at home), not the field beside the health.
+                        // The game's own maximum (170 at the start), not the field beside the health.
                         let max = game!(PED_GET_MAX_HEALTH, fn(usize) -> f32)(ped);
                         let low = player_health().is_some_and(|h| max > 0.0 && h < max - 0.5);
                         if (downed || low) && heal(ped) {
