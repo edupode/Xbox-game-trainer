@@ -24,10 +24,9 @@ It works with every VIctory build, without changing any of the build's files:
 
 | Your build | What the trainer does |
 |---|---|
-| **Julia's Launcher** 0.3.58 or later | Puts `victory_cheats.dll` in the `mods` folder beside its `victory.exe`; the engine draws the F8 page. |
 | **NV, NV-Next, Foxhound** | Puts the DLL in `%LOCALAPPDATA%\victory\mods`, which these builds load by themselves. |
 | **Any other build** (Hydra, DexNom, low-end, XEN...) | While the trainer is open, it puts the DLL in the game when it starts. The DLL finds the game and draws the F8 page in a window of its own over it. |
-| felicienradio's, or Julia's Launcher before 0.3.58 | Already have F8 cheats inside: left alone. |
+| **Julia's Launcher**, felicienradio's | Already have F8 cheats inside: left alone. |
 
 > **Uninstall** in the same window removes the DLL from every folder it put it in.
 
@@ -71,7 +70,7 @@ compiler that ships with Windows, the DLL inside it. GitHub Actions does the sam
 | Folder | What |
 |---|---|
 | [`crates/victory-cheats`](crates/victory-cheats) | The DLL: trainer, memory search, F8 page, the overlay and the standalone start for builds without mod API 2 |
-| [`crates/victory-mod-api`](crates/victory-mod-api) | VIctory's mod API version 2 (`victory_mod_init`), shared with Julia's Launcher's engine |
+| [`crates/victory-mod-api`](crates/victory-mod-api) | A mod API (`victory_mod_init`, version 2) for engines that want to host the cheats themselves and draw the F8 page |
 | [`launcher`](launcher) | The one-click launcher (C#, .NET Framework 4) |
 
 ## ❤️ Credits: please keep them
