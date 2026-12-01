@@ -31,7 +31,7 @@ pub mod ui;
 /// The page's title: whose trainer this is.
 pub const TITLE: &str = "XBOX GAME TRAINER BY EDUPODE";
 /// The credits, on the page, in the overlay and in the log. Keep them (LICENSE, section 7(b)).
-pub const CREDITS_LINE: &str = " XBOX GAME TRAINER BY EDUPODE - GITHUB.COM/EDUPODE/XBOX-GAME-TRAINER";
+pub const CREDITS_LINE: &str = " CREDITS: EDUPODE - GITHUB.COM/EDUPODE/XBOX-GAME-TRAINER";
 
 /// The credits, for anyone who asks the DLL (a NUL-terminated string).
 #[unsafe(no_mangle)]
