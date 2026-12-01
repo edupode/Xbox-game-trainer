@@ -14,8 +14,9 @@ if "%~1"=="" (
 )
 set "OUT=%~2"
 if "%OUT%"=="" set "OUT=%~dp0..\XboxGameTrainer.exe"
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:"%~dp0icon.ico" /out:"%OUT%" ^
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /win32icon:"%~dp0icon.ico" /out:"%OUT%" ^
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Core.dll ^
+  /reference:System.Management.dll /reference:System.IO.Compression.dll ^
   "/resource:%~1,victory_cheats.dll" "%~dp0TrainerLauncher.cs"
 if errorlevel 1 exit /b 1
 echo Built: "%OUT%"

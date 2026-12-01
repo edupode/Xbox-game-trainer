@@ -2,11 +2,12 @@
 
 # 🎮 Xbox Game Trainer
 
-**Cheats for games running on the VIctory engine. Press F8 in the game.**
+**Cheats for any VIctory build. Press F8 in the game.**
 
-*Made by [edupode](https://github.com/edupode) · [Português](README.pt.md)*
+*Made by [edupode](https://github.com/edupode) · [Português](README.pt.md) · [Website](https://edupode.github.io/Xbox-game-trainer/)*
 
-[![Download](https://img.shields.io/github/v/release/edupode/Xbox-game-trainer?label=download&style=for-the-badge&color=107c10)](https://github.com/edupode/Xbox-game-trainer/releases/latest)
+[![Download](https://img.shields.io/github/v/release/edupode/Xbox-game-trainer?include_prereleases&label=download&style=for-the-badge&color=107c10)](https://github.com/edupode/Xbox-game-trainer/releases)
+[![Discord](https://img.shields.io/badge/discord-gtaport-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/gtaport)
 [![License: GPL-3.0 + attribution](https://img.shields.io/badge/license-GPL--3.0%20%2B%20attribution-5cd65c?style=for-the-badge)](LICENSE)
 
 </div>
@@ -15,12 +16,22 @@
 
 ## Install in one click
 
-1. Have **[Julia's Launcher](https://github.com/edupode/cold-project-vi/releases/latest) 0.3.58 or later** and play once.
-2. Download **`XboxGameTrainer.exe`** from the [latest release](https://github.com/edupode/Xbox-game-trainer/releases/latest) and run it.
-3. That's it. It finds the engine, checks it can load the trainer, installs it, looks for updates and opens Julia's Launcher.
-4. In the game, press **F8**.
+1. Download **`XboxGameTrainer.exe`** from the [releases](https://github.com/edupode/Xbox-game-trainer/releases) and run it.
+2. That's it. It finds your build, installs the cheats and looks for updates. Keep it open (or in the tray) and start the game as usual.
+3. In the game, press **F8**.
 
-> The trainer installs `victory_cheats.dll` in the engine's `mods` folder. **Uninstall** in the same window removes it.
+It works with every VIctory build, without changing any of the build's files:
+
+| Your build | What the trainer does |
+|---|---|
+| **Julia's Launcher** 0.3.58 or later | Puts `victory_cheats.dll` in the `mods` folder beside its `victory.exe`; the engine draws the F8 page. |
+| **NV, NV-Next, Foxhound** | Puts the DLL in `%LOCALAPPDATA%\victory\mods`, which these builds load by themselves. |
+| **Any other build** (Hydra, DexNom, low-end, XEN...) | While the trainer is open, it puts the DLL in the game when it starts. The DLL finds the game and draws the F8 page in a window of its own over it. |
+| felicienradio's, or Julia's Launcher before 0.3.58 | Already have F8 cheats inside: left alone. |
+
+> **Uninstall** in the same window removes the DLL from every folder it put it in.
+
+> 🧪 **Being tested.** This version was built and not yet tried on every build. If something breaks, tell us on [Discord](https://discord.gg/gtaport) or open an [issue](https://github.com/edupode/Xbox-game-trainer/issues).
 
 ## What's in it
 
@@ -36,14 +47,32 @@
 
 Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **letters** jump in lists, **Page Up/Down** ten at a time, **Esc** or **F8** close.
 
-## For people building on it
+## Game logs
 
-The trainer is a mod DLL for the VIctory engine's **mod API version 2** (`victory_mod_init`), source in
-[`crates/victory-cheats`](https://github.com/edupode/cold-project-vi/tree/edupode/crates/victory-cheats) of
-Julia's Launcher's repository, with the API in
-[`crates/victory-mod-api`](https://github.com/edupode/cold-project-vi/tree/edupode/crates/victory-mod-api).
-The launcher's source is in [`launcher/`](launcher): `launcher\build.cmd <victory_cheats.dll>` builds it with the C#
-compiler that ships with Windows.
+When a game of another build closes, the trainer sends edupode a log of it: the PC's parts, which build, how long it ran
+and how it ended, and the end of the game's and the trainer's logs, with your user name taken out of every path. It is
+how we find what breaks on PCs and builds we do not have. Never your files, saves or IP. It asks the first time, and the
+box in its window turns it off.
+
+## Build it yourself
+
+You need [Rust](https://rustup.rs) (with the Visual Studio C++ build tools) on Windows. Then:
+
+```
+git clone https://github.com/edupode/Xbox-game-trainer
+cd Xbox-game-trainer
+build.cmd
+```
+
+`build.cmd` builds the DLL (`crates/victory-cheats`) with cargo and `XboxGameTrainer.exe` (`launcher/`) with the C#
+compiler that ships with Windows, the DLL inside it. GitHub Actions does the same on every push
+([build.yml](.github/workflows/build.yml)).
+
+| Folder | What |
+|---|---|
+| [`crates/victory-cheats`](crates/victory-cheats) | The DLL: trainer, memory search, F8 page, the overlay and the standalone start for builds without mod API 2 |
+| [`crates/victory-mod-api`](crates/victory-mod-api) | VIctory's mod API version 2 (`victory_mod_init`), shared with Julia's Launcher's engine |
+| [`launcher`](launcher) | The one-click launcher (C#, .NET Framework 4) |
 
 ## ❤️ Credits: please keep them
 
@@ -55,11 +84,18 @@ your mod page, your video description):
 Xbox Game Trainer by edupode — https://github.com/edupode/Xbox-game-trainer
 ```
 
+The credits are part of the program: the F8 page, the overlay, the launcher and the log all show them. Builds that
+take them out break the license (section 7(b)).
+
 It also stands on other people's work, credited in [CREDITS.md](CREDITS.md): VIper's map of the game's functions
 (Whiplash contribution, LGPL), rage.tools' native handler table, ScriptHook VI's NativeDB (CC BY 4.0) and the VIctory engine.
+
+## Community
+
+Questions, bugs, ideas: **[discord.gg/gtaport](https://discord.gg/gtaport)**.
 
 ## Good to know
 
 - Single player only. Use it on your own copy of the game.
-- Some cheats are still being tested (marked "being tested" in the menu). If something breaks, open an [issue](https://github.com/edupode/Xbox-game-trainer/issues) with what you did.
-- Antivirus programs sometimes flag trainers because they change a game's memory. The source is all here and in the engine's repository.
+- Some cheats are still being tested (marked "being tested" in the menu).
+- Antivirus programs sometimes flag trainers, because they change a game's memory and put a DLL in it. All the source is here.

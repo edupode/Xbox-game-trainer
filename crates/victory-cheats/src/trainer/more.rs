@@ -1,0 +1,1499 @@
+//! More of the trainer (0.3.54): any vehicle and any weapon by name, teleports (the map's waypoint,
+//! ahead, saved places), noclip, the vehicle you drive (flip, boost, no damage), the clock, the weather,
+//! slow motion and clearing the area.
+//!
+//! The map is VIper's again (the Whiplash contribution, `viper-layout/src/game.rs` and
+//! `viper-rt/src/engine.rs`, LGPL, `game_scarlett_master.exe` 1.0.2.1): only addresses and offsets are
+//! taken, every function is compared with the bytes VIper expects at [`super::install`], and a cheat whose
+//! functions moved is off. Everything here runs on the game's thread, in the trainer's hook.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+use super::{Site, base, cheats, entity_id, lock, note, rd_f32, rd_u32, rd_u64, works};
+
+// --- The game's functions (VIper's map; the bytes each starts with in 1.0.2.1) -------------------------
+
+const GET_ARCHETYPE_FROM_HASH: Site = Site { name: "GET_ARCHETYPE_FROM_HASH", rva: 0x000B_F810, bytes: &[0x56, 0x57, 0x55, 0x53, 0x48, 0x85, 0xc9, 0x74, 0x4b, 0x44, 0x8b, 0x15, 0xb4, 0x64, 0x61, 0x07] };
+/// `bool HasModelLoaded(u32 modelId)` (VIper's map).
+const HAS_MODEL_LOADED: Site = Site { name: "HAS_MODEL_LOADED", rva: 0x04F1_6110, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x28, 0x89, 0xcd, 0x81, 0xe5, 0xff, 0xff, 0x3f, 0x00] };
+const VEHICLE_FROM_ID: Site = Site { name: "VEHICLE_FROM_ID", rva: 0x00BC_0170, bytes: &[0x81, 0xf9, 0xff, 0xff, 0x01, 0x00, 0x75, 0x03, 0x31, 0xc0, 0xc3, 0x48, 0x8b, 0x15, 0x46, 0xe7, 0xff, 0x09] };
+/// Pins the vehicle model pool (`mov rdx, [rip+X]`).
+const VEHICLE_MODEL_HASH_AT: Site = Site { name: "VEHICLE_MODEL_HASH_AT", rva: 0x04AA_C670, bytes: &[0x56, 0x57, 0x48, 0x8b, 0x15, 0xc7, 0xd5, 0xa0, 0x05, 0x31, 0xc0, 0x39, 0x4a, 0x10, 0x76, 0x7a, 0x44, 0x8b, 0x42, 0x0c, 0x45, 0x85, 0xc0, 0x74] };
+const TEXT_GET_STRING: Site = Site { name: "TEXT_GET_STRING", rva: 0x010F_BF80, bytes: &[0x48, 0x83, 0xec, 0x28, 0x41, 0x89, 0xd0, 0x89, 0xca, 0x48, 0x8d, 0x4c, 0x24, 0x20, 0x48, 0xb8, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff] };
+const PED_INTO_VEHICLE: Site = Site { name: "PED_INTO_VEHICLE", rva: 0x04C0_3280, bytes: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x38, 0x44, 0x89, 0xcd, 0x45, 0x89, 0xc6, 0x48, 0x89, 0xd6, 0x49, 0x89, 0xcf] };
+const PED_COMPONENT_71: Site = Site { name: "PED_COMPONENT_71", rva: 0x04DD_7540, bytes: &[0x89, 0xc8, 0x25, 0x00, 0x00, 0x3e, 0x00, 0x3d, 0x00, 0x00, 0x06, 0x00, 0x75, 0x3a, 0x81, 0xe1] };
+const CVEHICLE_SET_HEADING: Site = Site { name: "CVEHICLE_SET_HEADING", rva: 0x05CA_E750, bytes: &[0x56, 0x57, 0x48, 0x83, 0xec, 0x28, 0x48, 0x89, 0xce, 0xe8, 0x12, 0xbf, 0xd8, 0xfb, 0x8b, 0xbe, 0x9c, 0x00, 0x00, 0x00, 0x89, 0xf9, 0xe8, 0xa5] };
+const VEHICLE_PLACE_ON_GROUND: Site = Site { name: "VEHICLE_PLACE_ON_GROUND", rva: 0x01CC_8570, bytes: &[0x56, 0x53, 0x48, 0x81, 0xec, 0x18, 0x01, 0x00, 0x00, 0xc5, 0xfa, 0x10, 0x05, 0x57, 0xe9, 0x2f, 0x04, 0xc5, 0xfb, 0x10, 0x0d, 0x37, 0x16, 0x49] };
+const PHYSICS_COMPONENT: Site = Site { name: "PHYSICS_COMPONENT", rva: 0x050B_B780, bytes: &[0xb8, 0x11, 0x05, 0x00, 0x00, 0x48, 0x8d, 0x15, 0x24, 0x3c, 0xb0, 0x05, 0xc4, 0xe2, 0x78, 0xf7, 0xc1, 0x4c, 0x69, 0xc0, 0x38, 0x02, 0x00, 0x00] };
+const PHYSICS_SET_VELOCITY: Site = Site { name: "PHYSICS_SET_VELOCITY", rva: 0x001E_3B80, bytes: &[0x56, 0x57, 0x48, 0x83, 0xec, 0x48, 0x48, 0x8b, 0x41, 0x08, 0x48, 0x89, 0xce, 0x48, 0x89, 0xd7, 0x48, 0x83, 0xe0, 0xf0, 0x48, 0x8b, 0x48, 0x38] };
+const HEALTH_COMPONENT_CREATE: Site = Site { name: "HEALTH_COMPONENT_CREATE", rva: 0x01A6_1C00, bytes: &[0x56, 0x57, 0x48, 0x83, 0xec, 0x48, 0x48, 0x89, 0xcf, 0x8b, 0x8a, 0x9c, 0x00, 0x00, 0x00, 0x48, 0x89, 0xd6, 0xe8, 0x29, 0x7a, 0x5e, 0x03, 0x48] };
+/// Pins the item definition registry (`mov rax, [rip+X]`).
+const ITEMDEF_REGISTRY_READ: Site = Site { name: "ITEMDEF_REGISTRY_READ", rva: 0x0333_9ED9, bytes: &[0x48, 0x8b, 0x05, 0xc0, 0xd6, 0x87, 0x07] };
+const ITEMDEF_NAME_LABEL: Site = Site { name: "ITEMDEF_NAME_LABEL", rva: 0x0306_1EF0, bytes: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x20, 0x44, 0x89, 0xc3, 0x48, 0x89, 0xd7, 0x89, 0xce, 0x89, 0x0a, 0xe8, 0x0a, 0xca, 0x8d, 0xfd, 0x84, 0xc0] };
+const INV_CAN_ADD_WEAPON: Site = Site { name: "INV_CAN_ADD_WEAPON", rva: 0x02EC_72C0, bytes: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x48, 0x8b, 0x6a, 0x20, 0x48, 0x89, 0xce, 0x48, 0x8b, 0x0d, 0xc7, 0x02, 0xcf] };
+const WEAPON_INFO_FIND: Site = Site { name: "WEAPON_INFO_FIND", rva: 0x0008_1790, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x28, 0x85, 0xc9, 0x0f] };
+const INV_ADD_WEAPON: Site = Site { name: "INV_ADD_WEAPON", rva: 0x02EE_4C60, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xec, 0xd8] };
+const INV_FIND_ITEM_BY_DEF: Site = Site { name: "INV_FIND_ITEM_BY_DEF", rva: 0x01AE_EB20, bytes: &[0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xec, 0xd0, 0x00, 0x00, 0x00, 0x48, 0x89, 0xd6] };
+const EQUIP_INVENTORY_WEAPON: Site = Site { name: "EQUIP_INVENTORY_WEAPON", rva: 0x04AA_3160, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x48, 0x48, 0x85, 0xc9] };
+const EQUIP_COMPONENT: Site = Site { name: "EQUIP_COMPONENT", rva: 0x050E_1520, bytes: &[0x89, 0xc8, 0x25, 0x00, 0x00, 0x3e, 0x00, 0x3d, 0x00, 0x00, 0x06, 0x00, 0x75, 0x3a, 0x81, 0xe1] };
+const EQUIP_REQUEST: Site = Site { name: "EQUIP_REQUEST", rva: 0x0053_2B80, bytes: &[0x48, 0x83, 0xec, 0x68, 0xc4, 0xc1, 0x7c, 0x10, 0x01, 0x48, 0x8d, 0x44, 0x24, 0x30, 0xc5, 0xfc] };
+const PED_WEAPON_MGR_COMPONENT: Site = Site { name: "PED_WEAPON_MGR_COMPONENT", rva: 0x04F3_A1D0, bytes: &[0x89, 0xc8, 0x25, 0x00, 0x00, 0x3e, 0x00, 0x3d, 0x00, 0x00, 0x06, 0x00, 0x75, 0x3a, 0x81, 0xe1] };
+const CLOCK_SET_TIME: Site = Site { name: "CLOCK_SET_TIME", rva: 0x01AB_9B20, bytes: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x50, 0xc5, 0xfc, 0x10, 0x05, 0x91, 0x32, 0x0a, 0x09, 0x45, 0x89, 0xc1, 0x41, 0x89, 0xd0, 0x89, 0xca, 0x48] };
+const CLOCK_IS_PAUSED: Site = Site { name: "CLOCK_IS_PAUSED", rva: 0x0301_3890, bytes: &[0x8a, 0x05, 0x9b, 0xc7, 0x2c, 0x06, 0x0a, 0x05, 0xc4, 0x0c, 0xff, 0x04, 0x24, 0x01, 0xc3] };
+const WEATHER_INDEX: Site = Site { name: "WEATHER_INDEX", rva: 0x01CD_5210, bytes: &[0x8b, 0x05, 0xbe, 0x0c, 0xe7, 0x08, 0x48, 0x85, 0xc0, 0x74, 0x1d, 0x48, 0x8b, 0x15, 0xb6, 0x0c, 0xe7, 0x08, 0x45, 0x31, 0xc0, 0x42, 0x39, 0x0c] };
+const WEATHER_TYPES_READ: Site = Site { name: "WEATHER_TYPES_READ", rva: 0x01CD_5238, bytes: &[0x8b, 0x15, 0x42, 0x0c, 0xe7, 0x08, 0xb8, 0xff, 0xff, 0xff, 0xff, 0x48, 0x85, 0xd2, 0x74, 0x1b, 0x4c, 0x8b, 0x0d, 0x69, 0x0c, 0xe7, 0x08] };
+const WEATHER_RESET_FORCED: Site = Site { name: "WEATHER_RESET_FORCED", rva: 0x0237_0E20, bytes: &[0x31, 0xc0, 0x89, 0x05, 0x98, 0x53, 0x7d, 0x08, 0xc6, 0x05, 0x97, 0x53, 0x7d, 0x08, 0x00, 0x84, 0xc9, 0x75, 0x06, 0x8b, 0x05, 0x8f, 0x53, 0x7d] };
+const WEATHER_SET_NOW_PERSIST: Site = Site { name: "WEATHER_SET_NOW_PERSIST", rva: 0x0237_1E60, bytes: &[0x56, 0x57, 0x48, 0x83, 0xec, 0x28, 0x39, 0x0d, 0x14, 0x40, 0x7d, 0x08, 0x76, 0x4f, 0x89, 0xd6, 0x89, 0xcf, 0xe8, 0xc9, 0xea, 0xff, 0xff, 0x89] };
+const WEATHER_CLEAR_PERSIST: Site = Site { name: "WEATHER_CLEAR_PERSIST", rva: 0x0237_0E70, bytes: &[0x48, 0x83, 0xec, 0x28, 0xc5, 0xf0, 0x57, 0xc9, 0xb9, 0xff, 0xff, 0xff, 0xff, 0x41, 0xb0, 0x01, 0xc7, 0x05, 0x42, 0x53, 0x7d, 0x08, 0xff, 0xff] };
+const TIME_SCALE_SET: Site = Site { name: "TIME_SCALE_SET", rva: 0x03E9_57B0, bytes: &[0x48, 0x83, 0xec, 0x18, 0xc5, 0xf8, 0x29, 0x34, 0x24, 0x80, 0x3d, 0xb8, 0x2a, 0xa6, 0x05, 0x00, 0x75, 0x7b, 0xc5, 0xfa, 0x11, 0x05, 0x2a, 0x31] };
+const WAYPOINT_MGR_READ: Site = Site { name: "WAYPOINT_MGR_READ", rva: 0x00D8_A760, bytes: &[0x48, 0x8b, 0x05, 0x01, 0x1b, 0x77, 0x06, 0xc3] };
+const GROUND_Z: Site = Site { name: "GROUND_Z", rva: 0x019A_FE80, bytes: &[0x56, 0x57, 0x48, 0x83, 0xec, 0x38, 0xc5, 0xf8, 0x28, 0x01, 0xc4, 0xe2, 0x79, 0x18, 0x0d, 0xb9, 0x70, 0x61, 0x04, 0xc4, 0xe2, 0x79, 0x18, 0x15] };
+const HEIGHTMAP_HEIGHT: Site = Site { name: "HEIGHTMAP_HEIGHT", rva: 0x04E7_8810, bytes: &[0x56, 0x57, 0x53, 0x48, 0x81, 0xec, 0x80, 0x00, 0x00, 0x00, 0xc5, 0x78, 0x29, 0x54, 0x24, 0x70, 0xc5, 0x78, 0x29, 0x4c, 0x24, 0x60, 0xc5, 0x78] };
+const VEHICLE_DELETE: Site = Site { name: "VEHICLE_DELETE", rva: 0x009E_A7E0, bytes: &[0x56, 0x48, 0x83, 0xec, 0x20, 0x48, 0x89, 0xce, 0x8b, 0x89, 0x9c, 0x00, 0x00, 0x00, 0xe8, 0x4d, 0xbb, 0x3c, 0x04, 0x48, 0x85, 0xc0, 0x74, 0x12] };
+const PED_DELETE: Site = Site { name: "PED_DELETE", rva: 0x0124_D700, bytes: &[0x56, 0x48, 0x83, 0xec, 0x20, 0x48, 0x89, 0xce, 0x48, 0x85, 0xc9, 0x74, 0x08, 0x48, 0x89, 0xf1, 0xe8, 0xbb, 0x87, 0x25, 0x01, 0x48, 0x85, 0xf6] };
+const PED_CAN_BE_DELETED: Site = Site { name: "PED_CAN_BE_DELETED", rva: 0x004C_8910, bytes: &[0x48, 0x83, 0xec, 0x28, 0xc5, 0xf9, 0x6e, 0xc2, 0x44, 0x8a, 0x5c, 0x24, 0x50, 0x8a, 0x44, 0x24, 0x60, 0x44, 0x8a, 0x54, 0x24, 0x58, 0x48, 0x8d] };
+const ENTITY_SCRIPT_OWNER: Site = Site { name: "ENTITY_SCRIPT_OWNER", rva: 0x00B8_2E60, bytes: &[0x48, 0x83, 0xec, 0x28, 0xe8, 0x37, 0x91, 0x2b, 0x04, 0x8b, 0x15, 0xcd, 0x09, 0xf6, 0x09, 0x48, 0x89, 0xc1, 0xe8, 0xb9, 0xc5, 0x30, 0x04, 0x48] };
+const VEHICLE_NONRANDOM_OCCUPANT: Site = Site { name: "VEHICLE_NONRANDOM_OCCUPANT", rva: 0x002F_AE00, bytes: &[0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x20, 0xe8, 0x71, 0x89, 0xbb, 0x04, 0x31, 0xff, 0x48, 0x85, 0xc0, 0x74, 0x45, 0x48, 0x8b] };
+/// Not a function: named in the broken list when the ped class's `SetPosition` slot is not where VIper says.
+const SET_POSITION_SLOT: Site = Site { name: "SET_POSITION_SLOT", rva: 0, bytes: &[] };
+
+// --- The game's script natives -----------------------------------------------------------------------
+//
+// The script VM calls a native's handler directly (image+0x3de750e, `call r15`: the base at image+0x98c1810
+// plus the offset the script holds) with a context {arguments, results, argument cells, result cells}; an
+// entity is 16 bytes (two cells), as ENTITY_TO_SCRIPT_HANDLE writes it. Each handler starts by checking the
+// argument count (`cmp dword ptr [rcx+10h], 0`) and holds its own 64-bit hash, which it writes on error: both
+// are checked at install, so a handler that moved turns its cheat off. Handlers and names from rage.tools'
+// table for this build (github.com/ragetools/rage.tools, data/gta6/handlers.tsv) and the NativeDB of
+// ScriptHook VI (github.com/adraenor/scripthook-vi, CC BY 4.0), which called the non-async ones the same way.
+
+/// A native: its handler's offset in the image and the hash the handler holds.
+#[derive(Clone, Copy)]
+struct Native {
+    site: Site,
+    hash: u64,
+}
+
+const fn native(name: &'static str, rva: u32, hash: u64) -> Native {
+    Native { site: Site { name, rva, bytes: &[] }, hash }
+}
+
+/// (ped, target, 0, 16, 0, 0): the ped fights the target.
+const TASK_COMBAT_PED: Native = native("TASK_COMBAT_PED", 0x044C_4990, 0xF845_3B7B_0E99_1B7B);
+/// (ped, collection, 0x066532DD): the weapons of a weapon collection, a few seconds later.
+const GIVE_WEAPON_COLLECTION_TO_PED: Native = native("_GIVE_WEAPON_COLLECTION_TO_PED", 0x04A8_7EA0, 0x338D_A2FB_7665_FB50);
+/// (ped, attribute, on).
+const SET_PED_COMBAT_ATTRIBUTES: Native = native("SET_PED_COMBAT_ATTRIBUTES", 0x03CD_7A40, 0xF86A_1FE6_6088_6B8C);
+/// (ped, on): the ped ignores what happens around it and keeps its task.
+const SET_BLOCKING_OF_NON_TEMPORARY_EVENTS: Native = native("SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", 0x04BD_5CB0, 0x9268_240B_6075_56B2);
+/// (ped, on).
+const SET_PED_KEEP_TASK: Native = native("SET_PED_KEEP_TASK", 0x04BD_95E0, 0xF043_FD10_68E2_C789);
+/// (model as its 64-bit key, false): the model is streamed in.
+const REQUEST_MODEL: Native = native("REQUEST_MODEL", 0x0446_1060, 0x9DB9_03CF_05D7_01C5);
+/// (multiplier, a float cell), each frame: the ambient population only (what missions make is theirs).
+const AMBIENT_PED_DENSITY: Native = native("_SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME", 0x04BD_BD40, 0x1DF5_91DA_54F2_AAC0);
+const SCENARIO_PED_DENSITY: Native = native("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", 0x04BD_B5E0, 0x5E3F_C767_85AA_9EBC);
+const VEHICLE_DENSITY: Native = native("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_2990, 0x03D8_4ECC_9F9C_8B14);
+const RANDOM_VEHICLE_DENSITY: Native = native("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_0FD0, 0x6F1E_15F3_E06E_2BBB);
+const PARKED_VEHICLE_DENSITY: Native = native("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_08C0, 0xC729_E2B5_0120_5689);
+const DENSITY: [Native; 5] = [AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY];
+const NATIVES: [Native; 11] = [
+    REQUEST_MODEL, TASK_COMBAT_PED, GIVE_WEAPON_COLLECTION_TO_PED, SET_PED_COMBAT_ATTRIBUTES, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, SET_PED_KEEP_TASK,
+    AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY,
+];
+/// The type constant `_GIVE_WEAPON_COLLECTION_TO_PED` takes last (the scripts' own form).
+const COLLECTION_TYPE: u64 = 0x0665_32DD;
+/// Weapon collections the game's scripts pass (ScriptHook VI's tally): each person gets one, in turn.
+const COLLECTIONS: [u32; 26] = [
+    0xAFEF_2A99, 0x8DB3_5C42, 0xADBC_0C67, 0x34C4_B39F, 0x8085_641C, 0xF2B9_74F6, 0x9311_DED4, 0x836B_DE17, 0x6741_638E,
+    0xA44F_E437, 0x514C_6E15, 0xAD84_84F0, 0xF522_A594, 0x1C4D_8EFB, 0x7048_5B49, 0x73AE_481A, 0x4260_2354, 0xA0C8_8F2D,
+    0xB718_0766, 0xD770_8FAD, 0xEDB7_C986, 0x0CA7_21B8, 0xA56B_09F2, 0xF739_D07E, 0x8C64_6009, 0x9311_19C0,
+];
+/// SET_PED_COMBAT_ATTRIBUTES: always fight, and fight armed people when unarmed (their numbers in GTA V's list).
+const ALWAYS_FIGHT: u64 = 46;
+const FIGHT_ARMED_WHEN_UNARMED: u64 = 5;
+
+/// The natives whose handler is not what this build's table says.
+pub(super) fn natives_broken(base: usize) -> Vec<&'static str> {
+    NATIVES
+        .iter()
+        .filter(|n| {
+            let Some(b) = rd_bytes(base + n.site.rva as usize, 0x100) else { return true };
+            let mut held = vec![0x48, 0xB9];
+            held.extend_from_slice(&n.hash.to_le_bytes());
+            let checks = b[..16].windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]);
+            !(checks && b.windows(held.len()).any(|w| w == held.as_slice()))
+        })
+        .map(|n| n.site.name)
+        .collect()
+}
+
+#[repr(C)]
+struct CallContext {
+    args: *mut u64,
+    results: *mut u64,
+    arg_cells: u32,
+    result_cells: u32,
+    /// Room for what the VM's context holds after these (zero).
+    rest: [u64; 16],
+}
+
+/// Calls a native with its argument cells (no result).
+fn call(n: Native, args: &mut [u64]) {
+    let mut results = [0u64; 4];
+    let mut ctx = CallContext { args: args.as_mut_ptr(), results: results.as_mut_ptr(), arg_cells: args.len() as u32, result_cells: 0, rest: [0; 16] };
+    // SAFETY: the handler's start and hash were checked at install; the context is what the VM passes.
+    let f: extern "C" fn(*mut CallContext) = unsafe { std::mem::transmute(base() + n.site.rva as usize) };
+    f(&mut ctx);
+}
+
+/// The 16-byte script handle of an entity (two cells).
+fn handle(ent: usize) -> Option<[u64; 2]> {
+    let mut h = [0u64; 2];
+    game!(super::ENTITY_TO_SCRIPT_HANDLE, fn(usize, *mut [u64; 2], i32))(ent, &mut h, 2);
+    (h[0] != 0).then_some(h)
+}
+
+/// The people around the player (not the player), nearest first, at most `most`.
+fn people_around(ped: usize, radius: f32, most: usize) -> Vec<usize> {
+    let Some(c) = position(ped) else { return Vec::new() };
+    let d = |p: usize| position(p).map_or(f32::MAX, |q| (q[0] - c[0]).powi(2) + (q[1] - c[1]).powi(2) + (q[2] - c[2]).powi(2));
+    let mut all: Vec<usize> = live(super::PED_POOL).into_iter().filter(|&p| p != ped && near(p, c, radius)).collect();
+    all.sort_by(|&a, &b| d(a).total_cmp(&d(b)));
+    all.truncate(most);
+    all
+}
+
+/// Makes `who` fight `target` (both script handles) and keep at it.
+fn fight(who: [u64; 2], target: [u64; 2]) {
+    for attribute in [ALWAYS_FIGHT, FIGHT_ARMED_WHEN_UNARMED] {
+        call(SET_PED_COMBAT_ATTRIBUTES, &mut [who[0], who[1], attribute, 1]);
+    }
+    call(SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, &mut [who[0], who[1], 1]);
+    call(TASK_COMBAT_PED, &mut [who[0], who[1], target[0], target[1], 0, 16, 0, 0]);
+    call(SET_PED_KEEP_TASK, &mut [who[0], who[1], 1]);
+}
+
+/// What [`super::install`] compares.
+pub(super) const SITES: &[Site] = &[
+    GET_ARCHETYPE_FROM_HASH, HAS_MODEL_LOADED, VEHICLE_FROM_ID, VEHICLE_MODEL_HASH_AT, TEXT_GET_STRING, PED_INTO_VEHICLE, PED_COMPONENT_71,
+    CVEHICLE_SET_HEADING, VEHICLE_PLACE_ON_GROUND, PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, HEALTH_COMPONENT_CREATE,
+    ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, INV_CAN_ADD_WEAPON, WEAPON_INFO_FIND, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF,
+    EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST, PED_WEAPON_MGR_COMPONENT, CLOCK_SET_TIME, CLOCK_IS_PAUSED,
+    WEATHER_INDEX, WEATHER_TYPES_READ, WEATHER_RESET_FORCED, WEATHER_SET_NOW_PERSIST, WEATHER_CLEAR_PERSIST,
+    TIME_SCALE_SET, WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED,
+    ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT,
+];
+
+/// The ped class's virtual `SetPosition(entity, float4*, bool, bool, bool warp)` (vehicles have it at the same slot).
+const CPED_VTABLE: u32 = 0x062F_7170;
+const VT_SET_POSITION: usize = 0x178;
+const CPED_SET_POSITION: u32 = 0x052A_E150;
+const VT_SET_HEADING: usize = 0x180;
+
+/// The ped class's `SetPosition` slot is where VIper says (checked at install, with the functions).
+pub(super) fn slot_broken(base: usize) -> Option<&'static str> {
+    let at = rd_u64(base + CPED_VTABLE as usize + VT_SET_POSITION)? as usize;
+    (at != base + CPED_SET_POSITION as usize).then_some(SET_POSITION_SLOT.name)
+}
+
+// Globals, each pinned by a site above or beside one (VIper's map).
+const VEHICLE_POOL: u32 = 0x0ABB_E8C8; // VEHICLE_FROM_ID
+const VEHICLE_MODEL_POOL: u32 = 0x0A4B_9C40; // VEHICLE_MODEL_HASH_AT
+const ITEMDEF_REGISTRY: u32 = 0x0ABB_75A0; // ITEMDEF_REGISTRY_READ
+const GAME_CLOCK: u32 = 0x0AB5_CDC0; // CLOCK_SET_TIME
+const CLOCK_PAUSED_BY_SCRIPT: u32 = 0x092E_0031; // CLOCK_IS_PAUSED
+const WEATHER_COUNT: u32 = 0x0AB4_5E80; // WEATHER_TYPES_READ
+const WEATHER_TYPES: u32 = 0x0AB4_5EB8;
+const WEATHER_PERSIST: u32 = 0x0AB4_61CC; // WEATHER_CLEAR_PERSIST
+const TIME_WARP_BLOCKED: u32 = 0x098F_8278; // TIME_SCALE_SET
+const WAYPOINT_MGR: u32 = 0x074F_C268; // WAYPOINT_MGR_READ
+/// The entity-component world (not pinned by an instruction: read and checked for null, as VIper does).
+const ECS_WORLD: u32 = 0x0AB5_6E30;
+
+const POSITION: usize = 0x70;
+const FORWARD: usize = 0x50;
+const ARCHETYPE: usize = 0x20;
+const MODEL_HASH: usize = 0x60;
+const MODEL_TYPE: usize = 153;
+const TYPE_VEHICLE: u8 = 5;
+const INVALID_MODEL_ID: u32 = 0x3F_FFFF;
+const POPULATION: usize = 0xE8;
+const PED_VEHICLE_INFO: usize = 0x1080;
+const VEHICLE_DAMAGE_PROOF: usize = 0x2B0;
+const DAMAGE_PROOF_ALL: u8 = 0b111;
+const WEAPON_MGR_ENABLED: usize = 0x1454;
+const WEAPON_MGR_EQUIP_MODE: usize = 0x49;
+const ITEM_TYPE_WEAPON: u32 = 0xE68A_4A98;
+const HIDDEN_WEAPONS: [u32; 3] = [0x86C4_F67D, 0x0621_0773, 0x3858_6BE1];
+/// Items of the weapons registry that are not weapons, by the name the game shows (a ball, a camera, the
+/// metal detector, an Easter egg), left out of the lists with those that have no name (internal ones) and
+/// UNARMED. (VIper's weapon group, `*(info + 0x10) + 0x2C`, read 0 for every one in a game of 30/11/2026.)
+const NOT_WEAPONS: [&str; 13] = [
+    "UNARMED", "BASKETBALL", "FOOTBALL", "MINI FOOTBALL", "VOLLEYBALL", "CAMERA", "BINOCULARS", "METAL DETECTOR",
+    "FISHING ROD", "GAS CAN", "EASTER EGG", "FLASHLIGHT", "WHEEE DISC",
+];
+/// How often GIVE ALL WEAPONS gives the next one. 46 to 64 given in one call made the game stop itself in a
+/// worker (its fatal-error path at image+0x2215c35, a write to 0) in all three reports of players who used
+/// it (0.3.54, 30/11/2026).
+const GIVE_EVERY_MS: u64 = 300;
+const WEATHER_NAMES: [(u32, &str); 15] = [
+    (0x97AA_0A79, "EXTRA SUNNY"),
+    (0x36A8_3D84, "CLEAR"),
+    (0x30FD_AF5C, "CLOUDS"),
+    (0x10DC_F4B5, "SMOG"),
+    (0xAE73_7644, "FOGGY"),
+    (0xBB89_8D2D, "OVERCAST"),
+    (0x54A6_9840, "RAIN"),
+    (0xB677_829F, "THUNDER"),
+    (0x6DB1_A50D, "CLEARING"),
+    (0xA4CA_1326, "NEUTRAL"),
+    (0xEFB6_EFF6, "SNOW"),
+    (0x27EA_2814, "BLIZZARD"),
+    (0x23FB_812B, "LIGHT SNOW"),
+    (0xAAC9_C895, "CHRISTMAS"),
+    (0xC91A_3202, "HALLOWEEN"),
+];
+
+/// Rounds a weapon given has, and how far noclip goes a second (walking, with Shift).
+const AMMO: i32 = 9999;
+const NOCLIP_SPEED: [f32; 2] = [12.0, 60.0];
+pub const SLOW_SCALES: [f32; 4] = [1.0, 0.5, 0.3, 0.15];
+const CLEAR_RADIUS: f32 = 80.0;
+const BOOST_SPEED: f32 = 45.0;
+
+// --- What the menu asks --------------------------------------------------------------------------
+
+/// Something done once (`super::Action::More`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ask {
+    /// A vehicle of this model beside the player (the game's vehicle cheat loads it), and the player in it.
+    SpawnVehicle(u64),
+    GiveWeapon(u32),
+    /// Every weapon the player can still take.
+    GiveAllWeapons,
+    ToWaypoint,
+    /// To this place of the map (x, y in metres), put on the ground there: the watch file's `goto` (tests).
+    GoTo(i32, i32),
+    /// 10 metres ahead (with the vehicle, when in one).
+    Ahead,
+    SavePlace,
+    GoPlace(usize),
+    Flip,
+    Boost,
+    /// The clock to this hour.
+    Hour(u32),
+    /// This weather, held (`None`: the weather changes by itself again).
+    Weather(Option<u32>),
+    /// The ambient people and vehicles around removed (a few seconds).
+    ClearArea,
+    /// A weapon in the hands of everyone around.
+    ArmEveryone,
+    /// Everyone around fights someone else around.
+    Riot,
+    /// Everyone around fights the player.
+    EveryoneAttacksYou,
+    /// The vehicles around thrown into the air.
+    LaunchCars,
+    /// The people around thrown into the air.
+    LaunchPeople,
+}
+
+impl Ask {
+    pub(super) fn needs(self) -> &'static [Site] {
+        match self {
+            Ask::SpawnVehicle(_) => &[super::CHEAT_SPAWN_VEHICLE, GET_ARCHETYPE_FROM_HASH, HAS_MODEL_LOADED, REQUEST_MODEL.site, PED_INTO_VEHICLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::GiveWeapon(_) | Ask::GiveAllWeapons => &[
+                super::INVENTORY_GET, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF, EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST,
+                PED_WEAPON_MGR_COMPONENT, WEAPON_INFO_FIND, INV_CAN_ADD_WEAPON, ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, TEXT_GET_STRING,
+                super::ENTITY_TO_SCRIPT_HANDLE, super::PED_SET_WEAPONS_ENABLED,
+            ],
+            Ask::ToWaypoint | Ask::GoTo(..) => &[WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51, VEHICLE_PLACE_ON_GROUND],
+            Ask::Ahead | Ask::GoPlace(_) | Ask::SavePlace => &[SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::Flip => &[CVEHICLE_SET_HEADING, VEHICLE_PLACE_ON_GROUND, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::Boost => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::Hour(_) => &[CLOCK_SET_TIME],
+            Ask::Weather(_) => &[WEATHER_INDEX, WEATHER_TYPES_READ, WEATHER_RESET_FORCED, WEATHER_SET_NOW_PERSIST, WEATHER_CLEAR_PERSIST],
+            Ask::ArmEveryone => &[GIVE_WEAPON_COLLECTION_TO_PED.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::Riot | Ask::EveryoneAttacksYou => &[
+                TASK_COMBAT_PED.site, SET_PED_COMBAT_ATTRIBUTES.site, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS.site, SET_PED_KEEP_TASK.site,
+                super::ENTITY_TO_SCRIPT_HANDLE,
+            ],
+            Ask::LaunchCars => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::LaunchPeople => &[SET_POSITION_SLOT],
+            Ask::ClearArea => &[VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED, ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+        }
+    }
+}
+
+/// A switch of this part of the trainer (not kept for the next start: noclip or a stopped clock in the
+/// first second of a game would surprise).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Toggle {
+    Noclip,
+    FreezeClock,
+    CarNoDamage,
+}
+
+impl Toggle {
+    pub const ALL: [Toggle; 3] = [Toggle::Noclip, Toggle::FreezeClock, Toggle::CarNoDamage];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Toggle::Noclip => "NOCLIP (FLY: WASD SPACE CTRL)",
+            Toggle::FreezeClock => "FREEZE TIME",
+            Toggle::CarNoDamage => "VEHICLE TAKES NO DAMAGE",
+        }
+    }
+
+    fn needs(self) -> &'static [Site] {
+        match self {
+            Toggle::Noclip => &[SET_POSITION_SLOT, GROUND_Z, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Toggle::FreezeClock => &[CLOCK_IS_PAUSED],
+            Toggle::CarNoDamage => &[HEALTH_COMPONENT_CREATE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+        }
+    }
+}
+
+static TOGGLES: [AtomicBool; 3] = [const { AtomicBool::new(false) }; 3];
+/// The slow-motion step ([`SLOW_SCALES`]).
+static SLOW: AtomicU32 = AtomicU32::new(0);
+/// The clock's hour as last seen, `u32::MAX` while unknown.
+static HOUR: AtomicU32 = AtomicU32::new(u32::MAX);
+
+pub fn is_on(t: Toggle) -> bool {
+    TOGGLES[t as usize].load(Ordering::Relaxed)
+}
+
+pub fn available(t: Toggle) -> bool {
+    works(t.needs())
+}
+
+pub fn ask_available(a: Ask) -> bool {
+    works(a.needs())
+}
+
+pub fn set(t: Toggle, on: bool) {
+    TOGGLES[t as usize].store(on, Ordering::Relaxed);
+}
+
+pub fn slow() -> f32 {
+    SLOW_SCALES[SLOW.load(Ordering::Relaxed) as usize % SLOW_SCALES.len()]
+}
+
+pub fn slow_available() -> bool {
+    works(&[TIME_SCALE_SET])
+}
+
+/// The next slow-motion step (`by` 1) or the one before (-1).
+pub fn step_slow(by: isize) {
+    let n = SLOW_SCALES.len() as isize;
+    let i = SLOW.load(Ordering::Relaxed) as isize;
+    SLOW.store((((i + by) % n + n) % n) as u32, Ordering::Relaxed);
+}
+
+/// The people and traffic around, as a share of the game's own (`VICTORY_DENSITY`, 0.0 to 1.0; F8 WORLD
+/// changes it): fewer of them is less work for the processor, which is what holds the frame rate.
+const DENSITY_STEPS: [f32; 7] = [0.0, 0.2, 0.3, 0.5, 0.7, 0.85, 1.0];
+static DENSITY_NOW: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+pub fn density() -> f32 {
+    let bits = DENSITY_NOW.load(Ordering::Relaxed);
+    if bits != u32::MAX {
+        return f32::from_bits(bits);
+    }
+    let asked = std::env::var("VICTORY_DENSITY").ok().and_then(|v| v.trim().parse::<f32>().ok()).filter(|d| d.is_finite()).map_or(1.0, |d| d.clamp(0.0, 1.0));
+    tracing::warn!(density = asked, "trainer: people and traffic around (VICTORY_DENSITY)");
+    DENSITY_NOW.store(asked.to_bits(), Ordering::Relaxed);
+    asked
+}
+
+pub fn set_density(d: f32) {
+    DENSITY_NOW.store(d.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+}
+
+pub fn density_available() -> bool {
+    works(&[AMBIENT_PED_DENSITY.site, SCENARIO_PED_DENSITY.site, VEHICLE_DENSITY.site, RANDOM_VEHICLE_DENSITY.site, PARKED_VEHICLE_DENSITY.site])
+}
+
+/// The next step of [`DENSITY_STEPS`] (`by` 1) or the one before (-1).
+pub fn step_density(by: isize) {
+    let now = density();
+    let i = DENSITY_STEPS.iter().position(|&s| s >= now - 0.001).unwrap_or(DENSITY_STEPS.len() - 1) as isize;
+    let n = DENSITY_STEPS.len() as isize;
+    set_density(DENSITY_STEPS.get(((i + by).clamp(0, n - 1)) as usize).copied().unwrap_or(1.0));
+}
+
+/// Each frame, below 100%: the game's own population multipliers (missions' and story people are not ambient).
+fn apply_density() {
+    let d = density();
+    if d >= 0.999 || !density_available() {
+        return;
+    }
+    let cell = u64::from(d.to_bits());
+    for n in DENSITY {
+        call(n, &mut [cell]);
+    }
+}
+
+pub fn hour() -> Option<u32> {
+    let h = HOUR.load(Ordering::Relaxed);
+    (h < 24).then_some(h)
+}
+
+/// Every vehicle model of the game: (model hash, "MAKE NAME"), by name; filled once the player is in the
+/// world (and again while names are still loading).
+pub fn vehicles() -> MutexGuard<'static, Vec<(u64, String)>> {
+    lock(&VEHICLES)
+}
+
+/// Every weapon the player could hold: (name hash, name), by name.
+pub fn weapons() -> MutexGuard<'static, Vec<(u32, String)>> {
+    lock(&WEAPONS)
+}
+
+/// The game's weather types: (name hash, name).
+pub fn weathers() -> MutexGuard<'static, Vec<(u32, String)>> {
+    lock(&WEATHERS)
+}
+
+/// The weather held, if any.
+pub fn held_weather() -> Option<u32> {
+    lock(&STATE).weather
+}
+
+/// Saved places (`teleports.txt` in the mods folder): name and position.
+pub fn places() -> MutexGuard<'static, Vec<(String, [f32; 3])>> {
+    lock(&PLACES)
+}
+
+static VEHICLES: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
+static WEAPONS: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+static WEATHERS: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+static PLACES: Mutex<Vec<(String, [f32; 3])>> = Mutex::new(Vec::new());
+static PLACES_FILE: OnceLock<PathBuf> = OnceLock::new();
+
+/// `teleports.txt`: `name | x y z` a line, `#` comments.
+pub fn parse_places(text: &str) -> Vec<(String, [f32; 3])> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.split('#').next()?.trim();
+            let (name, at) = line.split_once('|')?;
+            let v: Vec<f32> = at.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+            let name = clean(name.trim());
+            (v.len() == 3 && v.iter().all(|f| f.is_finite()) && !name.is_empty()).then(|| (name, [v[0], v[1], v[2]]))
+        })
+        .collect()
+}
+
+pub(super) fn load_places(dir: &std::path::Path) {
+    let path = dir.join("teleports.txt");
+    *lock(&PLACES) = parse_places(&std::fs::read_to_string(&path).unwrap_or_default());
+    let _ = PLACES_FILE.set(path);
+}
+
+fn save_places() {
+    let Some(path) = PLACES_FILE.get() else { return };
+    let mut text = String::from("# Teleports for F8 (TELEPORT > GO TO PLACE): name | x y z, one a line.\n");
+    for (name, [x, y, z]) in lock(&PLACES).iter() {
+        text.push_str(&format!("{name} | {x:.2} {y:.2} {z:.2}\n"));
+    }
+    if let Err(e) = std::fs::write(path, text) {
+        tracing::warn!(path = %path.display(), %e, "trainer: places not saved");
+    }
+}
+
+/// A name the menu's letters can draw: capitals, digits and a few signs.
+pub fn clean(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        let c = c.to_ascii_uppercase();
+        if c == ' ' {
+            if !out.ends_with(' ') {
+                out.push(' ');
+            }
+        } else if c.is_ascii_alphanumeric() || "-.+/:()!".contains(c) {
+            out.push(c);
+        } else if c == '\'' || c == '`' {
+            // (The menu's font has no apostrophe: it drew a block.)
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    out.trim().to_owned()
+}
+
+// --- Reading the game -------------------------------------------------------------------------------
+
+#[repr(C, align(16))]
+struct F4([f32; 4]);
+
+#[repr(C, align(16))]
+struct Block<const N: usize>([u8; N]);
+
+impl<const N: usize> Block<N> {
+    fn new() -> Self {
+        Self([0; N])
+    }
+    fn put(&mut self, at: usize, v: &[u8]) {
+        self.0[at..at + v.len()].copy_from_slice(v);
+    }
+    fn ptr(&mut self) -> *mut u8 {
+        self.0.as_mut_ptr()
+    }
+}
+
+fn rd_u8(at: usize) -> Option<u8> {
+    let mut b = [0u8; 1];
+    cheats::read(at, &mut b).then_some(b[0])
+}
+
+fn rd_bytes(at: usize, n: usize) -> Option<Vec<u8>> {
+    let mut b = vec![0u8; n];
+    cheats::read(at, &mut b).then_some(b)
+}
+
+fn u32_at(b: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+}
+
+fn u64_at(b: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(b[at..at + 8].try_into().unwrap_or([0; 8]))
+}
+
+fn plausible(p: usize) -> bool {
+    (0x1_0000..0x7FFF_FFFF_0000).contains(&p) && p & 7 == 0
+}
+
+/// World position of an entity (32 m cells on x and y).
+fn position(ent: usize) -> Option<[f32; 3]> {
+    let b = rd_bytes(ent + POSITION, 16)?;
+    let f = |i: usize| f32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+    let cell = |i: usize| f32::from(i16::from_le_bytes([b[i], b[i + 1]]));
+    Some([f(0) + 32.0 * cell(12), f(4) + 32.0 * cell(14), f(8)])
+}
+
+fn forward(ent: usize) -> Option<[f32; 3]> {
+    Some([rd_f32(ent + FORWARD)?, rd_f32(ent + FORWARD + 4)?, rd_f32(ent + FORWARD + 8)?])
+}
+
+fn heading(ent: usize) -> f32 {
+    forward(ent).map_or(0.0, |f| (-f[0]).atan2(f[1]))
+}
+
+/// Moves a ped or vehicle at once, through its own `SetPosition` (warp: no transition).
+fn set_position(ent: usize, p: [f32; 3]) -> bool {
+    let Some(vt) = rd_u64(ent).map(|v| v as usize).filter(|&v| plausible(v)) else { return false };
+    let Some(f) = rd_u64(vt + VT_SET_POSITION).map(|v| v as usize).filter(|&f| f != 0) else { return false };
+    // SAFETY: the slot of a live entity's class; checked against VIper's map for the ped class at install.
+    let f: extern "C" fn(usize, *const F4, u8, u8, u8) = unsafe { std::mem::transmute(f) };
+    f(ent, &F4([p[0], p[1], p[2], 0.0]), 1, 1, 1);
+    true
+}
+
+fn model_of(ent: usize) -> u64 {
+    rd_u64(ent + ARCHETYPE).filter(|&a| a != 0).and_then(|a| rd_u64(a as usize + MODEL_HASH)).unwrap_or(0)
+}
+
+/// Every live object of an entity pool (peds, vehicles, vehicle models).
+fn live(global: u32) -> Vec<usize> {
+    let Some(pool) = rd_u64(base() + global as usize).map(|p| p as usize).filter(|&p| p != 0) else { return Vec::new() };
+    let (Some(storage), Some(stride), Some(cap), Some(flags), Some(mask)) = (
+        rd_u64(pool + super::POOL_STORAGE),
+        rd_u32(pool + super::POOL_STRIDE),
+        rd_u32(pool + super::POOL_CAPACITY),
+        rd_u64(pool + super::POOL_FLAGS),
+        rd_u32(pool + super::POOL_LIVE_MASK),
+    ) else {
+        return Vec::new();
+    };
+    let cap = (cap as usize).min(8192);
+    if storage == 0 || stride == 0 || flags == 0 {
+        return Vec::new();
+    }
+    let Some(f) = rd_bytes(flags as usize, 4 * cap) else { return Vec::new() };
+    (0..cap).filter(|&i| mask & !u32_at(&f, 4 * i) == 0).map(|i| storage as usize + stride as usize * i).collect()
+}
+
+/// The vehicle the ped is in, if any (VIper's `ped_vehicle`).
+fn ped_vehicle(ped: usize) -> Option<usize> {
+    let id = entity_id(ped);
+    let c = game!(super::PED_COMPONENT_51, fn(u32) -> usize)(id);
+    if c != 0
+        && let Some(info) = rd_u64(c + PED_VEHICLE_INFO).map(|i| i as usize).filter(|&i| i != 0)
+        && rd_u8(info + 180).is_some_and(|f| f & 2 != 0)
+        && let Some(vid) = rd_u32(info + 248)
+    {
+        let v = game!(VEHICLE_FROM_ID, fn(u32) -> usize)(vid);
+        if v != 0 {
+            return Some(v);
+        }
+    }
+    let vc = game!(PED_COMPONENT_71, fn(u32) -> usize)(id);
+    if vc != 0 && rd_u32(vc + 16).is_some_and(|f| f & 0x20 != 0) {
+        let v = rd_u64(vc + 2200).unwrap_or(0) as usize & !0xF;
+        if v != 0 && live(VEHICLE_POOL).contains(&v) {
+            return Some(v);
+        }
+    }
+    None
+}
+
+/// The text of a label in the player's language.
+fn text(label: u32) -> Option<String> {
+    let p = game!(TEXT_GET_STRING, fn(u32, u8) -> usize)(label, 1);
+    if p == 0 {
+        return None;
+    }
+    let mut b = [0u8; 96];
+    // A string near the end of its block: read less.
+    let n = [96usize, 48, 24, 12].into_iter().find(|&n| cheats::read(p, &mut b[..n]))?;
+    let end = b[..n].iter().position(|&c| c == 0).unwrap_or(n);
+    let s = clean(&String::from_utf8_lossy(&b[..end]));
+    (!s.is_empty()).then_some(s)
+}
+
+fn build_vehicles() -> Vec<(u64, String)> {
+    let mut out: Vec<(u64, String)> = Vec::new();
+    for mi in live(VEHICLE_MODEL_POOL) {
+        let Some(b) = rd_bytes(mi, 0x120) else { continue };
+        if b[MODEL_TYPE] & 7 != TYPE_VEHICLE {
+            continue;
+        }
+        let hash = u64_at(&b, MODEL_HASH);
+        let (name, make) = (text(u32_at(&b, 0x118)), text(u32_at(&b, 0x11C)));
+        let label = match (make, name) {
+            (Some(m), Some(n)) if !n.starts_with(&m) => format!("{m} {n}"),
+            (_, Some(n)) => n,
+            (Some(m), None) => format!("{m} {hash:016X}"),
+            (None, None) => format!("MODEL {hash:016X}"),
+        };
+        if hash != 0 && !out.iter().any(|(h, _)| *h == hash) {
+            out.push((hash, label));
+        }
+    }
+    out.sort_by(|a, b| (a.1.starts_with("MODEL "), &a.1).cmp(&(b.1.starts_with("MODEL "), &b.1)));
+    out
+}
+
+fn build_weapons() -> Vec<(u32, String)> {
+    let Some(registry) = rd_u64(base() + ITEMDEF_REGISTRY as usize).map(|r| r as usize).filter(|&r| r != 0) else { return Vec::new() };
+    let (Some(entries), Some(count)) = (rd_u64(registry + 0x58), rd_bytes(registry + 0x60, 2)) else { return Vec::new() };
+    let count = usize::from(u16::from_le_bytes([count[0], count[1]]));
+    if entries == 0 {
+        return Vec::new();
+    }
+    let Some(all) = rd_bytes(entries as usize, 104 * count) else { return Vec::new() };
+    let mut out = Vec::new();
+    for i in 0..count {
+        let rec = 104 * i + 8;
+        if u32_at(&all, rec + 0x10) != ITEM_TYPE_WEAPON {
+            continue;
+        }
+        let hash = u32_at(&all, rec + 0x08);
+        if HIDDEN_WEAPONS.contains(&hash) || game!(WEAPON_INFO_FIND, fn(u32) -> usize)(hash) == 0 {
+            continue;
+        }
+        let mut label = hash;
+        game!(ITEMDEF_NAME_LABEL, fn(u32, *mut u32, u8) -> u8)(hash, &mut label, 0);
+        if let Some(name) = text(label).filter(|n| !NOT_WEAPONS.contains(&n.as_str())) {
+            out.push((hash, name));
+        }
+    }
+    out.sort_by(|a, b| a.1.cmp(&b.1));
+    // One of each name (the game has three claw hammers and five golf clubs).
+    out.dedup_by(|a, b| a.1 == b.1);
+    out
+}
+
+fn build_weathers() -> Vec<(u32, String)> {
+    let (Some(count), Some(types)) = (rd_u32(base() + WEATHER_COUNT as usize), rd_u64(base() + WEATHER_TYPES as usize)) else { return Vec::new() };
+    // (Read before the weather is set up, the count was 64 or more of nothing: the game has 15.)
+    if types == 0 || !(1..=32).contains(&count) {
+        return Vec::new();
+    }
+    (0..count as usize)
+        .filter_map(|i| rd_u32(types as usize + 56 * i))
+        .map(|h| (h, WEATHER_NAMES.iter().find(|(n, _)| *n == h).map_or_else(|| format!("WEATHER {h:08X}"), |(_, s)| (*s).to_owned())))
+        .collect()
+}
+
+// --- The player's inventory (VIper's `engine.rs`) -------------------------------------------------
+
+fn inventory(ped: usize) -> usize {
+    game!(super::INVENTORY_GET, fn(u32) -> usize)(entity_id(ped))
+}
+
+/// The inventory item of a weapon, or 0.
+fn find_item(inv: usize, hash: u32) -> usize {
+    if let Some(c) = rd_u64(inv + 0x10).map(|c| c as usize).filter(|&c| plausible(c))
+        && let (Some(n), Some(groups)) = (rd_u32(c + 0x60), rd_u64(c + 0x68))
+        && (1..=4096).contains(&n)
+        && plausible(groups as usize)
+    {
+        for gi in 0..n as usize {
+            let Some(g) = rd_bytes(groups as usize + gi * 400, 400) else { continue };
+            for j in 0..16 {
+                if g[j] >= 0x80 {
+                    continue;
+                }
+                let item = u64_at(&g, 16 + j * 24 + 16) as usize;
+                if plausible(item)
+                    && let Some(def) = rd_u64(item + 0x38).map(|d| d as usize).filter(|&d| plausible(d))
+                    && rd_u32(def + 0x08) == Some(hash)
+                {
+                    return item;
+                }
+            }
+        }
+        return 0;
+    }
+    let (mut slot, mut mode) = (-1i32, -1i32);
+    game!(INV_FIND_ITEM_BY_DEF, fn(usize, *const u32, *mut i32, *mut i32) -> usize)(inv + super::INVENTORY_QUERY, &hash, &mut slot, &mut mode)
+}
+
+/// Every item of the inventory whose definition has `hash` (the map's groups, as [`find_item`] reads them).
+fn items_with(inv: usize, hash: u32) -> Vec<usize> {
+    let mut out = Vec::new();
+    let Some(c) = rd_u64(inv + 0x10).map(|c| c as usize).filter(|&c| plausible(c)) else { return out };
+    let (Some(n), Some(groups)) = (rd_u32(c + 0x60), rd_u64(c + 0x68)) else { return out };
+    if !(1..=4096).contains(&n) || !plausible(groups as usize) {
+        return out;
+    }
+    for gi in 0..n as usize {
+        let Some(g) = rd_bytes(groups as usize + gi * 400, 400) else { continue };
+        for j in 0..16 {
+            if g[j] >= 0x80 {
+                continue;
+            }
+            let item = u64_at(&g, 16 + j * 24 + 16) as usize;
+            if plausible(item)
+                && let Some(def) = rd_u64(item + 0x38).map(|d| d as usize).filter(|&d| plausible(d))
+                && rd_u32(def + 0x08) == Some(hash)
+            {
+                out.push(item);
+            }
+        }
+    }
+    out
+}
+
+/// The watch file's `trainer items <hash>`: each item of the player's inventory with that definition, its first
+/// 0xA0 bytes as hex (to find how an amount is kept: money is the item currency_cash, 0x7C407083).
+pub(super) fn dump_items(hash: u32) -> String {
+    let ped = rd_u64(base() + super::LOCAL_PLAYER_PED as usize).unwrap_or(0) as usize;
+    if ped == 0 {
+        return "no player".to_owned();
+    }
+    let inv = inventory(ped);
+    let mut out = format!("inventory {inv:#x}:");
+    for item in items_with(inv, hash) {
+        let hex: String = rd_bytes(item, 0xA0).map_or_else(String::new, |b| b.iter().map(|x| format!("{x:02x}")).collect());
+        out.push_str(&format!(" [{item:#x} {hex}]"));
+    }
+    out
+}
+
+/// Queues `count` of an item into the inventory, the way a pickup does; whether it was taken.
+fn add_item(inv: usize, hash: u32, count: i32) -> bool {
+    let mut req = Block::<0x88>::new();
+    req.put(0x64, &hash.to_le_bytes());
+    req.put(0x70, &0xBC93_F7C8u32.to_le_bytes()); // a pickup
+    req.put(0x74, &count.to_le_bytes());
+    req.put(0x78, &0xA121_2100u32.to_le_bytes()); // no slot asked
+    let mut callback = Block::<0x70>::new();
+    let mut txn = 0u32;
+    game!(INV_ADD_WEAPON, fn(usize, *mut u32, *const u8, *const u8))(inv + super::INVENTORY_QUERY, &mut txn, req.ptr(), callback.ptr());
+    txn != 0
+}
+
+/// The watch file's `trainer additem <hash> <count>`, on the game's thread.
+pub(super) fn add_item_now(ped: usize, hash: u32, count: i32) {
+    let inv = inventory(ped);
+    let taken = inv != 0 && add_item(inv, hash, count);
+    note(format!("item {hash:08X} x{count}: {}", if taken { "taken" } else { "refused" }));
+}
+
+/// Queues a weapon with ammunition into the inventory, the way a pickup does; whether it was taken.
+fn add_weapon(inv: usize, hash: u32) -> bool {
+    let mut req = Block::<0x88>::new();
+    req.put(0x64, &hash.to_le_bytes());
+    req.put(0x70, &0xBC93_F7C8u32.to_le_bytes()); // a pickup
+    req.put(0x74, &AMMO.to_le_bytes());
+    req.put(0x78, &0xA121_2100u32.to_le_bytes()); // no slot asked
+    let mut callback = Block::<0x70>::new();
+    let mut txn = 0u32;
+    game!(INV_ADD_WEAPON, fn(usize, *mut u32, *const u8, *const u8))(inv + super::INVENTORY_QUERY, &mut txn, req.ptr(), callback.ptr());
+    txn != 0
+}
+
+fn can_take(inv: usize, hash: u32) -> bool {
+    let info = game!(WEAPON_INFO_FIND, fn(u32) -> usize)(hash);
+    info != 0 && game!(INV_CAN_ADD_WEAPON, fn(usize, usize, u8) -> u8)(inv + super::INVENTORY_QUERY, info, 0) != 0
+}
+
+fn allow_weapons(ped: usize) {
+    let id = entity_id(ped);
+    let wm = game!(PED_WEAPON_MGR_COMPONENT, fn(u32) -> usize)(id);
+    if wm != 0 && rd_u8(wm + WEAPON_MGR_ENABLED).is_some_and(|b| b & 0x20 != 0) {
+        return;
+    }
+    let mut h = [0u64; 2];
+    game!(super::ENTITY_TO_SCRIPT_HANDLE, fn(usize, *mut [u64; 2], i32))(ped, &mut h, 2);
+    if h[0] != 0 {
+        game!(super::PED_SET_WEAPONS_ENABLED, fn(*const [u64; 2], u64))(&h, 1);
+    }
+}
+
+/// Puts an inventory item in the player's right hand.
+fn draw(ped: usize, item: usize) {
+    let id = entity_id(ped);
+    let equip = game!(EQUIP_COMPONENT, fn(u32) -> usize)(id);
+    let wm = game!(PED_WEAPON_MGR_COMPONENT, fn(u32) -> usize)(id);
+    if equip != 0 && wm != 0 {
+        let mut req = Block::<0x30>::new();
+        let mode: u32 = if rd_u8(wm + WEAPON_MGR_EQUIP_MODE).is_some_and(|m| m & 0x10 != 0) { 1 } else { 2 };
+        req.put(0, &mode.to_le_bytes());
+        req.put(4, &3u32.to_le_bytes());
+        req.put(0x0D, &[1, 1]);
+        if game!(EQUIP_REQUEST, fn(usize, usize, u32, *mut u8) -> u8)(equip + 0x10, item + 0x20, 0, req.ptr()) != 0 {
+            return;
+        }
+    }
+    let (k0, k1) = (rd_u64(item + 0x20).unwrap_or(0), rd_u64(item + 0x28).unwrap_or(0));
+    let key = [(k0 >> 32) as u32, k0 as u32, (k1 >> 32) as u32, k1 as u32];
+    game!(EQUIP_INVENTORY_WEAPON, fn(usize, *const u32, i32, i32, u8, u8, i32))(ped, key.as_ptr(), 0, 0, 0, 1, 0);
+}
+
+// --- The world -------------------------------------------------------------------------------------
+
+fn waypoint() -> Option<(f32, f32)> {
+    let m = rd_u64(base() + WAYPOINT_MGR as usize)? as usize;
+    if m == 0 || (rd_u64(m + 0x08)? == 0 && rd_u8(m + 0x2E)? == 0) {
+        return None;
+    }
+    let (x, y) = (rd_f32(m + 0x14)?, rd_f32(m + 0x18)?);
+    (x.is_finite() && y.is_finite()).then_some((x, y))
+}
+
+/// The ground below `from`, where its collision is loaded.
+fn ground_z(from: [f32; 3]) -> Option<f32> {
+    let pos = F4([from[0], from[1], from[2], 0.0]);
+    let (mut z, mut normal) = (0.0f32, F4([0.0; 4]));
+    let found = game!(GROUND_Z, fn(*const F4, *mut f32, *mut F4) -> u8)(&pos, &mut z, &mut normal);
+    (found != 0 && z.is_finite()).then_some(z)
+}
+
+fn terrain_height(x: f32, y: f32) -> Option<f32> {
+    let h = game!(HEIGHTMAP_HEIGHT, fn(f32, f32) -> f32)(x, y);
+    (h != 0.0 && h.is_finite()).then_some(h)
+}
+
+fn ambient(ent: usize) -> bool {
+    let population = rd_u32(ent + POPULATION).map_or(0, |p| (p >> 18) & 0xF);
+    (1..=5).contains(&population) && game!(ENTITY_SCRIPT_OWNER, fn(usize) -> usize)(ent) == 0
+}
+
+fn near(ent: usize, c: [f32; 3], r: f32) -> bool {
+    position(ent).is_some_and(|p| (p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2) + (p[2] - c[2]).powi(2) <= r * r)
+}
+
+/// Removes a few ambient vehicles and people around: (vehicles, people).
+fn clear_area(ped: usize, keep: usize) -> (u32, u32) {
+    let Some(c) = position(ped) else { return (0, 0) };
+    let (mut vehicles, mut peds) = (0, 0);
+    for v in live(VEHICLE_POOL) {
+        if vehicles >= 30 {
+            break;
+        }
+        if v != keep && near(v, c, CLEAR_RADIUS) && ambient(v) && game!(VEHICLE_NONRANDOM_OCCUPANT, fn(u32) -> u8)(entity_id(v)) == 0 {
+            game!(VEHICLE_DELETE, fn(usize, u32))(v, 0);
+            vehicles += 1;
+        }
+    }
+    for p in live(super::PED_POOL) {
+        if peds >= 10 {
+            break;
+        }
+        if p != ped && near(p, c, CLEAR_RADIUS) && ambient(p) && game!(PED_CAN_BE_DELETED, fn(usize, u8, u8, u8, u8, u8, u8) -> u8)(p, 0, 0, 0, 0, 0, 0) != 0 {
+            game!(PED_DELETE, fn(usize))(p);
+            peds += 1;
+        }
+    }
+    (vehicles, peds)
+}
+
+fn set_weather(hash: u32) -> bool {
+    let idx = game!(WEATHER_INDEX, fn(u32) -> i32)(hash);
+    if idx < 0 {
+        return false;
+    }
+    game!(WEATHER_RESET_FORCED, fn(u8))(1);
+    game!(WEATHER_SET_NOW_PERSIST, fn(u32, u8))(idx as u32, 0);
+    true
+}
+
+// --- Keys, read on the game's thread (noclip) -------------------------------------------------------
+
+fn key_down(vk: i32) -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    // SAFETY: a plain query.
+    unsafe { GetAsyncKeyState(vk) < 0 }
+}
+
+fn our_window() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut process = 0;
+    // SAFETY: plain queries; room for the answer.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut process) };
+    process == std::process::id()
+}
+
+// --- On the game's thread ---------------------------------------------------------------------------
+
+struct State {
+    /// A teleport waiting for the ground: what moves (the player or the vehicle), whether a vehicle,
+    /// where, the height it waits at, since when.
+    teleport: Option<(usize, bool, f32, f32, f32, u64)>,
+    /// A vehicle asked of the game's cheat, to seat the player in: model, since when.
+    seat: Option<(u64, u64)>,
+    /// A vehicle model being streamed in before the cheat spawns it: model, its id, since when.
+    loading: Option<(u64, u32, u64)>,
+    /// Weapons given, to draw once they are in the inventory: whose, which, since when.
+    arming: Vec<(usize, u32, u64)>,
+    /// GIVE ALL WEAPONS: the weapons still to give, and (given, when the last was).
+    giving: Vec<u32>,
+    given: (usize, u64),
+    /// Noclip's position and its last step.
+    noclip: Option<([f32; 3], u64)>,
+    weather: Option<u32>,
+    clock_applied: bool,
+    slow_applied: bool,
+    /// The vehicle made damage-proof, to put back when switched off.
+    proofed: usize,
+    clear_until: u64,
+    cleared: (u32, u32),
+    /// When the lists were last built, and how often.
+    built: (u64, u32),
+    checked: u64,
+}
+
+static STATE: Mutex<State> = Mutex::new(State {
+    teleport: None,
+    seat: None,
+    loading: None,
+    arming: Vec::new(),
+    giving: Vec::new(),
+    given: (0, 0),
+    noclip: None,
+    weather: None,
+    clock_applied: false,
+    slow_applied: false,
+    proofed: 0,
+    clear_until: 0,
+    cleared: (0, 0),
+    built: (0, 0),
+    checked: 0,
+});
+
+fn name_of_vehicle(model: u64) -> String {
+    vehicles().iter().find(|(h, _)| *h == model).map_or_else(|| format!("{model:016X}"), |(_, n)| n.clone())
+}
+
+fn name_of_weapon(hash: u32) -> String {
+    weapons().iter().find(|(h, _)| *h == hash).map_or_else(|| format!("{hash:08X}"), |(_, n)| n.clone())
+}
+
+/// Runs one [`Ask`] for the player `ped`.
+pub(super) fn run(a: Ask, ped: usize, now: u64) {
+    let mut s = lock(&STATE);
+    match a {
+        Ask::SpawnVehicle(model) => {
+            if ped_vehicle(ped).is_some() {
+                note("get out of the vehicle first".to_owned());
+                return;
+            }
+            let mut id = INVALID_MODEL_ID;
+            let arch = game!(GET_ARCHETYPE_FROM_HASH, fn(u64, *mut u32, u8) -> usize)(model, &mut id, 0);
+            if arch == 0 || id & INVALID_MODEL_ID == INVALID_MODEL_ID || rd_u8(arch + MODEL_TYPE).is_none_or(|t| t & 7 != TYPE_VEHICLE) {
+                note("the game does not know that vehicle".to_owned());
+                return;
+            }
+            // The game's vehicle cheat loads a model that is not in memory itself and waits for it, here on a
+            // worker of the game: the game hung (a white screen) and stopped itself (image+0x2215c35) with a
+            // vehicle not already loaded (0.3.54-0.3.55: ASCOT PARAGON, INVETERO COQUETTE D10, AIRGATOR
+            // AIRBOAT 09). The model is asked of the streamer first, and the cheat runs once it is in.
+            if s.seat.is_some() || s.loading.is_some() {
+                note("one vehicle at a time: wait for the last one".to_owned());
+                return;
+            }
+            if game!(HAS_MODEL_LOADED, fn(u32) -> u8)(id) == 0 {
+                call(REQUEST_MODEL, &mut [model, 0]);
+                s.loading = Some((model, id, now));
+                note(format!("{}: loading...", name_of_vehicle(model)));
+                return;
+            }
+            game!(super::CHEAT_SPAWN_VEHICLE, fn(u64))(model);
+            s.seat = Some((model, now));
+            note(format!("{}: coming, you get in when it appears", name_of_vehicle(model)));
+        }
+        Ask::GiveWeapon(hash) => {
+            let inv = inventory(ped);
+            if inv == 0 {
+                note("the player has no inventory now".to_owned());
+                return;
+            }
+            allow_weapons(ped);
+            let had = find_item(inv, hash) != 0;
+            // One more than the inventory holds is what stopped the game (GIVE ALL in 0.3.54).
+            if !had && !can_take(inv, hash) {
+                note(format!("{}: no free slot for it", name_of_weapon(hash)));
+                return;
+            }
+            if !add_weapon(inv, hash) && !had {
+                note(format!("{}: the game refused it (a full slot?)", name_of_weapon(hash)));
+                return;
+            }
+            s.arming.retain(|&(p, h, _)| (p, h) != (ped, hash));
+            s.arming.push((ped, hash, now));
+            note(format!("{} with {AMMO} rounds", name_of_weapon(hash)));
+        }
+        Ask::GiveAllWeapons => {
+            let inv = inventory(ped);
+            if inv == 0 {
+                note("the player has no inventory now".to_owned());
+                return;
+            }
+            allow_weapons(ped);
+            let list: Vec<u32> = weapons().iter().map(|(h, _)| *h).collect();
+            if list.is_empty() {
+                note("the weapons list is not loaded yet: try again in a moment".to_owned());
+                return;
+            }
+            // One at a time ([`GIVE_EVERY_MS`]), in [`service`].
+            s.giving = list;
+            s.given = (0, 0);
+            note(format!("giving {} weapons, one at a time...", s.giving.len()));
+        }
+        Ask::ToWaypoint | Ask::GoTo(..) => {
+            let to = match a {
+                Ask::GoTo(x, y) => Some((x as f32, y as f32)),
+                _ => waypoint(),
+            };
+            let Some((x, y)) = to else {
+                note("no waypoint: mark one on the map first".to_owned());
+                return;
+            };
+            let (ent, in_vehicle) = ped_vehicle(ped).map_or((ped, false), |v| (v, true));
+            let high = terrain_height(x, y).map_or(600.0, |h| h + 10.0);
+            set_position(ent, [x, y, high]);
+            s.noclip = None;
+            s.teleport = Some((ent, in_vehicle, x, y, high, now));
+            note("to the waypoint: waiting for the ground to load".to_owned());
+        }
+        Ask::Ahead => {
+            let ent = ped_vehicle(ped).unwrap_or(ped);
+            let (Some(p), Some(f)) = (position(ent), forward(ent)) else { return };
+            let to = [p[0] + f[0] * 10.0, p[1] + f[1] * 10.0, p[2] + 0.5];
+            set_position(ent, to);
+            if let Some((at, _)) = &mut s.noclip {
+                *at = to;
+            }
+            note("10 m ahead".to_owned());
+        }
+        Ask::SavePlace => {
+            let Some(p) = position(ped_vehicle(ped).unwrap_or(ped)) else { return };
+            let n = places().len() + 1;
+            places().push((format!("PLACE {n}"), p));
+            save_places();
+            note(format!("saved as place {n} ({:.0}, {:.0}, {:.0}) in teleports.txt", p[0], p[1], p[2]));
+        }
+        Ask::GoPlace(i) => {
+            let Some((name, p)) = places().get(i).cloned() else { return };
+            let (ent, in_vehicle) = ped_vehicle(ped).map_or((ped, false), |v| (v, true));
+            set_position(ent, [p[0], p[1], p[2] + 0.5]);
+            if in_vehicle {
+                game!(VEHICLE_PLACE_ON_GROUND, fn(usize))(ent);
+            }
+            if let Some((at, _)) = &mut s.noclip {
+                *at = p;
+            }
+            note(format!("at {name}"));
+        }
+        Ask::Flip => {
+            let Some(veh) = ped_vehicle(ped) else {
+                note("get in a vehicle first".to_owned());
+                return;
+            };
+            let slot = rd_u64(rd_u64(veh).unwrap_or(0) as usize + VT_SET_HEADING).unwrap_or(0) as usize;
+            if slot != base() + CVEHICLE_SET_HEADING.rva as usize {
+                note("this kind of vehicle cannot be flipped".to_owned());
+                return;
+            }
+            // SAFETY: the slot is the vehicle class's `SetHeading`, checked just above.
+            let set_heading: extern "C" fn(usize, f32) = unsafe { std::mem::transmute(slot) };
+            set_heading(veh, heading(veh));
+            game!(VEHICLE_PLACE_ON_GROUND, fn(usize))(veh);
+            note("back on its wheels".to_owned());
+        }
+        Ask::Boost => {
+            let Some(veh) = ped_vehicle(ped) else {
+                note("get in a vehicle first".to_owned());
+                return;
+            };
+            let phys = game!(PHYSICS_COMPONENT, fn(u32) -> usize)(entity_id(veh));
+            let Some(f) = forward(veh).filter(|_| phys != 0) else { return };
+            let v = F4([f[0] * BOOST_SPEED, f[1] * BOOST_SPEED, f[2] * BOOST_SPEED, 0.0]);
+            game!(PHYSICS_SET_VELOCITY, fn(usize, *const F4))(phys, &v);
+            note(format!("boost: {:.0} km/h", BOOST_SPEED * 3.6));
+        }
+        Ask::Hour(h) => {
+            game!(CLOCK_SET_TIME, fn(i32, i32, i32))((h % 24) as i32, 0, 0);
+            HOUR.store(h % 24, Ordering::Relaxed);
+            note(format!("{:02}:00", h % 24));
+        }
+        Ask::Weather(Some(h)) => {
+            if set_weather(h) {
+                s.weather = Some(h);
+                let name = weathers().iter().find(|(w, _)| *w == h).map_or_else(String::new, |(_, n)| n.clone());
+                note(format!("weather {name}, held"));
+            } else {
+                note("the game has no such weather".to_owned());
+            }
+        }
+        Ask::Weather(None) => {
+            game!(WEATHER_CLEAR_PERSIST, fn())();
+            s.weather = None;
+            note("the weather changes by itself again".to_owned());
+        }
+        Ask::ArmEveryone => {
+            // The game's own weapon collections (an inventory request for passers-by gave nothing, 0.3.54).
+            let people = people_around(ped, 60.0, 40);
+            let mut armed = 0;
+            for (i, p) in people.iter().enumerate() {
+                if let Some(h) = handle(*p) {
+                    let collection = COLLECTIONS[(i + now as usize / 1000) % COLLECTIONS.len()];
+                    call(GIVE_WEAPON_COLLECTION_TO_PED, &mut [h[0], h[1], u64::from(collection), COLLECTION_TYPE]);
+                    armed += 1;
+                }
+            }
+            note(format!("{armed} people around armed (the weapons arrive in a few seconds)"));
+        }
+        Ask::Riot => {
+            let people: Vec<[u64; 2]> = people_around(ped, 60.0, 40).into_iter().filter_map(handle).collect();
+            if people.len() < 2 {
+                note("nobody around to fight".to_owned());
+                return;
+            }
+            // Each one against the next (round): everyone is someone's target.
+            for (i, h) in people.iter().enumerate() {
+                fight(*h, people[(i + 1 + (now as usize / 1000) % (people.len() - 1)) % people.len()]);
+            }
+            note(format!("riot: {} people around fight each other", people.len()));
+        }
+        Ask::EveryoneAttacksYou => {
+            let Some(me) = handle(ped) else { return };
+            let people: Vec<[u64; 2]> = people_around(ped, 60.0, 40).into_iter().filter_map(handle).collect();
+            for h in &people {
+                fight(*h, me);
+            }
+            note(format!("{} people around attack you", people.len()));
+        }
+        Ask::LaunchCars => {
+            let Some(c) = position(ped) else { return };
+            let mine = ped_vehicle(ped).unwrap_or(0);
+            let mut n = 0;
+            for v in live(VEHICLE_POOL).into_iter().filter(|&v| v != mine && near(v, c, 60.0)).take(40) {
+                let phys = game!(PHYSICS_COMPONENT, fn(u32) -> usize)(entity_id(v));
+                if phys != 0 {
+                    game!(PHYSICS_SET_VELOCITY, fn(usize, *const F4))(phys, &F4([0.0, 0.0, 28.0, 0.0]));
+                    n += 1;
+                }
+            }
+            note(format!("{n} vehicles thrown into the air"));
+        }
+        Ask::LaunchPeople => {
+            let Some(c) = position(ped) else { return };
+            let mut n = 0;
+            for p in live(super::PED_POOL).into_iter().filter(|&p| p != ped && near(p, c, 40.0)).take(40) {
+                if let Some(at) = position(p) {
+                    set_position(p, [at[0], at[1], at[2] + 18.0]);
+                    n += 1;
+                }
+            }
+            note(format!("{n} people thrown into the air"));
+        }
+        Ask::ClearArea => {
+            s.clear_until = now + 3000;
+            s.cleared = (0, 0);
+            note("clearing the area...".to_owned());
+        }
+    }
+}
+
+/// What is held and pending, on every call of the hook.
+pub(super) fn service(ped: usize, now: u64) {
+    apply_density();
+    let mut s = lock(&STATE);
+    // The lists: at once, then every 20 s for a few minutes while the game loads names.
+    let missing = weapons().is_empty() || weathers().is_empty();
+    if (s.built.1 < 12 || missing) && (s.built.1 == 0 || now.saturating_sub(s.built.0) > 20_000) {
+        s.built = (now, s.built.1 + 1);
+        if works(&[VEHICLE_MODEL_HASH_AT, TEXT_GET_STRING]) {
+            let v = build_vehicles();
+            if v.len() >= vehicles().len() {
+                *vehicles() = v;
+            }
+        }
+        if works(Ask::GiveAllWeapons.needs()) {
+            let w = build_weapons();
+            if w.len() >= weapons().len() {
+                *weapons() = w;
+            }
+        }
+        if works(Ask::Weather(None).needs()) {
+            let w = build_weathers();
+            if !w.is_empty() {
+                *weathers() = w;
+            }
+        }
+        if s.built.1 == 1 {
+            tracing::warn!(vehicles = vehicles().len(), weapons = weapons().len(), weathers = weathers().len(), "trainer: the game's lists");
+        }
+    }
+    if works(&[CLOCK_SET_TIME])
+        && let Some(h) = rd_u32(base() + GAME_CLOCK as usize + 0x10)
+    {
+        HOUR.store(h, Ordering::Relaxed);
+    }
+    // A teleport: held up there until the ground has loaded, then put on it.
+    if let Some((ent, in_vehicle, x, y, high, since)) = s.teleport {
+        if let Some(z) = ground_z([x, y, high + 50.0]) {
+            set_position(ent, [x, y, z + 1.0]);
+            if in_vehicle {
+                game!(VEHICLE_PLACE_ON_GROUND, fn(usize))(ent);
+            }
+            s.teleport = None;
+            note(format!("at the waypoint ({x:.0}, {y:.0}, {z:.0})"));
+        } else if now.saturating_sub(since) > 8000 {
+            s.teleport = None;
+            note("the ground there did not load in time: you may fall".to_owned());
+        } else {
+            set_position(ent, [x, y, high]);
+        }
+    }
+    // A vehicle's model streamed in: then the game's vehicle cheat (which finds it in memory).
+    if let Some((model, id, since)) = s.loading {
+        if game!(HAS_MODEL_LOADED, fn(u32) -> u8)(id) != 0 {
+            s.loading = None;
+            if ped_vehicle(ped).is_none() {
+                game!(super::CHEAT_SPAWN_VEHICLE, fn(u64))(model);
+                s.seat = Some((model, now));
+                note(format!("{}: coming, you get in when it appears", name_of_vehicle(model)));
+            }
+        } else if now.saturating_sub(since) > 15_000 {
+            s.loading = None;
+            note(format!("{}: the game did not load it in 15 s; try again or another one", name_of_vehicle(model)));
+        }
+    }
+    // The vehicle asked for: the player in it once it appears beside them.
+    if let Some((model, since)) = s.seat {
+        let here = position(ped);
+        let found = here.and_then(|c| {
+            live(VEHICLE_POOL)
+                .into_iter()
+                .filter(|&v| model_of(v) == model && near(v, c, 30.0))
+                .min_by(|&a, &b| {
+                    let d = |v: usize| position(v).map_or(f32::MAX, |p| (p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2));
+                    d(a).total_cmp(&d(b))
+                })
+        });
+        if let Some(veh) = found {
+            game!(PED_INTO_VEHICLE, fn(usize, usize, u8, u32))(ped, veh, 0, 0);
+            s.seat = None;
+            note(format!("in the {}", name_of_vehicle(model)));
+        } else if now.saturating_sub(since) > 6000 {
+            s.seat = None;
+            note("the vehicle did not appear (the game may refuse here, or it is beside you unseated)".to_owned());
+        }
+    }
+    // Weapons given: drawn once they are in the inventory (a few a call; people may have gone).
+    if !s.arming.is_empty() {
+        let peds = live(super::PED_POOL);
+        let mut drawn = 0;
+        s.arming.retain(|&(who, hash, since)| {
+            if !peds.contains(&who) {
+                return false;
+            }
+            let inv = inventory(who);
+            if drawn >= 4 || inv == 0 {
+                return now.saturating_sub(since) < 8000;
+            }
+            let item = find_item(inv, hash);
+            if item == 0 {
+                return now.saturating_sub(since) < 8000;
+            }
+            allow_weapons(who);
+            draw(who, item);
+            drawn += 1;
+            false
+        });
+    }
+    if !s.giving.is_empty() && now.saturating_sub(s.given.1) >= GIVE_EVERY_MS {
+        let inv = inventory(ped);
+        // The next one the player can take (the others are passed over now, not tried).
+        while let Some(h) = s.giving.pop() {
+            if inv != 0 && can_take(inv, h) {
+                if add_weapon(inv, h) {
+                    s.given.0 += 1;
+                }
+                break;
+            }
+        }
+        s.given.1 = now;
+        if s.giving.is_empty() {
+            note(format!("{} weapons given ({AMMO} rounds each); the rest the player has or has no slot for", s.given.0));
+        }
+    }
+    if now < s.clear_until {
+        let keep = ped_vehicle(ped).unwrap_or(0);
+        let (v, p) = clear_area(ped, keep);
+        s.cleared.0 += v;
+        s.cleared.1 += p;
+        if s.clear_until.saturating_sub(now) < 100 {
+            note(format!("cleared {} vehicles and {} people", s.cleared.0, s.cleared.1));
+        }
+    }
+    noclip(&mut s, ped, now);
+    if now.saturating_sub(s.checked) < 500 {
+        return;
+    }
+    s.checked = now;
+    // Held: a stopped clock, slow motion, the weather, the vehicle's damage.
+    if available(Toggle::FreezeClock) {
+        let on = is_on(Toggle::FreezeClock);
+        if on || s.clock_applied {
+            cheats::write(base() + CLOCK_PAUSED_BY_SCRIPT as usize, &[u8::from(on)]);
+            s.clock_applied = on;
+        }
+    }
+    if slow_available() {
+        let scale = slow();
+        if (scale != 1.0 || s.slow_applied) && rd_u8(base() + TIME_WARP_BLOCKED as usize) == Some(0) {
+            game!(TIME_SCALE_SET, fn(f32))(scale);
+            s.slow_applied = scale != 1.0;
+        }
+    }
+    if let Some(h) = s.weather {
+        let idx = game!(WEATHER_INDEX, fn(u32) -> i32)(h);
+        if idx >= 0 && rd_u32(base() + WEATHER_PERSIST as usize).map(|p| p as i32) != Some(idx) {
+            set_weather(h);
+        }
+    }
+    if available(Toggle::CarNoDamage) {
+        let world = rd_u64(base() + ECS_WORLD as usize).unwrap_or(0) as usize;
+        let proof = |veh: usize, on: bool| {
+            let hc = game!(HEALTH_COMPONENT_CREATE, fn(usize, usize) -> usize)(world, veh);
+            if hc != 0
+                && let Some(b) = rd_u8(hc + VEHICLE_DAMAGE_PROOF)
+            {
+                let b = if on { b | DAMAGE_PROOF_ALL } else { b & !DAMAGE_PROOF_ALL };
+                cheats::write(hc + VEHICLE_DAMAGE_PROOF, &[b]);
+            }
+        };
+        let veh = ped_vehicle(ped).unwrap_or(0);
+        if world != 0 {
+            if is_on(Toggle::CarNoDamage) && veh != 0 {
+                if s.proofed != 0 && s.proofed != veh && live(VEHICLE_POOL).contains(&s.proofed) {
+                    proof(s.proofed, false);
+                }
+                proof(veh, true);
+                s.proofed = veh;
+            } else if !is_on(Toggle::CarNoDamage) && s.proofed != 0 {
+                if live(VEHICLE_POOL).contains(&s.proofed) {
+                    proof(s.proofed, false);
+                }
+                s.proofed = 0;
+            }
+        }
+    }
+}
+
+/// Noclip: the player (or the vehicle) held in the air and moved by the keys, through walls.
+fn noclip(s: &mut State, ped: usize, now: u64) {
+    let on = is_on(Toggle::Noclip) && available(Toggle::Noclip);
+    let ent = ped_vehicle(ped).unwrap_or(ped);
+    if !on {
+        if let Some((at, _)) = s.noclip.take() {
+            // Down onto the ground below, not a fall from the height it was flying at.
+            if let Some(z) = ground_z([at[0], at[1], at[2] + 2.0]) {
+                set_position(ent, [at[0], at[1], z + 1.0]);
+            }
+            note("noclip off".to_owned());
+        }
+        return;
+    }
+    if s.teleport.is_some() {
+        return;
+    }
+    let Some((mut at, last)) = s.noclip.or_else(|| position(ent).map(|p| (p, now))) else { return };
+    let dt = (now.saturating_sub(last).min(100) as f32) / 1000.0;
+    let menu = crate::cheats::CHEATS_OPEN.load(Ordering::Relaxed);
+    if !menu && our_window() {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_SHIFT, VK_SPACE};
+        let speed = NOCLIP_SPEED[usize::from(key_down(i32::from(VK_SHIFT)))] * dt;
+        let f = forward(ent).unwrap_or([0.0, 1.0, 0.0]);
+        let len = (f[0] * f[0] + f[1] * f[1]).sqrt().max(1e-3);
+        let (fx, fy) = (f[0] / len, f[1] / len);
+        let (w, a, sd, d) = (key_down(0x57), key_down(0x41), key_down(0x53), key_down(0x44));
+        let in_vehicle = ent != ped;
+        let (mut dx, mut dy) = (0.0, 0.0);
+        if in_vehicle {
+            // The vehicle does not turn by itself: W/S along it, A/D to its sides.
+            let along = f32::from(u8::from(w)) - f32::from(u8::from(sd));
+            let side = f32::from(u8::from(d)) - f32::from(u8::from(a));
+            dx = fx * along + fy * side;
+            dy = fy * along - fx * side;
+        } else if w || a || sd || d {
+            // On foot the game turns the player to the keys (by the camera): along where the player faces.
+            dx = fx;
+            dy = fy;
+        }
+        let dz = f32::from(u8::from(key_down(i32::from(VK_SPACE)))) - f32::from(u8::from(key_down(i32::from(VK_LCONTROL))));
+        at = [at[0] + dx * speed, at[1] + dy * speed, at[2] + dz * speed];
+    }
+    if s.noclip.is_none() {
+        note("noclip on: WASD moves, SPACE up, CTRL down, SHIFT faster".to_owned());
+    }
+    set_position(ent, at);
+    s.noclip = Some((at, now));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_are_read_back() {
+        let p = parse_places("# x\nHome | 1.5 -2 30\nbad line\nNo z | 1 2\nLucia's car | 10 20 3 # note\n");
+        assert_eq!(p, vec![("HOME".to_owned(), [1.5, -2.0, 30.0]), ("LUCIAS CAR".to_owned(), [10.0, 20.0, 3.0])]);
+    }
+
+    #[test]
+    fn names_fit_the_menu_font() {
+        assert_eq!(clean("Bravado Banshee"), "BRAVADO BANSHEE");
+        assert_eq!(clean("Game's   cheat"), "GAMES CHEAT");
+        assert_eq!(clean("Café_Racer"), "CAF RACER");
+    }
+
+    #[test]
+    fn slow_motion_goes_round() {
+        SLOW.store(0, Ordering::Relaxed);
+        step_slow(-1);
+        assert_eq!(slow(), 0.15);
+        step_slow(1);
+        assert_eq!(slow(), 1.0);
+    }
+}
