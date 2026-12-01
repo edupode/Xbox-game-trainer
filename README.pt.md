@@ -24,10 +24,10 @@ Funciona com todas as builds VIctory, sem mudar nenhum ficheiro da build:
 
 | A tua build | O que o trainer faz |
 |---|---|
-| **Julia's Launcher** 0.3.58 ou mais recente | Põe o `victory_cheats.dll` na pasta `mods` ao lado do `victory.exe`; o motor desenha a página F8. |
+| **Julia's Launcher** 0.3.57 ou mais recente | Põe o `victory_cheats.dll` na pasta `mods` ao lado do `victory.exe`; o motor desenha a página F8. |
 | **NV, NV-Next, Foxhound** | Põe a DLL em `%LOCALAPPDATA%\victory\mods`, que estas builds carregam sozinhas. |
 | **Qualquer outra** (Hydra, DexNom, low-end, XEN...) | Enquanto o trainer está aberto, mete a DLL no jogo quando ele abre. A DLL encontra o jogo e desenha a página F8 numa janela sua por cima. |
-| A do felicienradio, ou o Julia's Launcher antes da 0.3.58 | Já têm cheats F8 lá dentro: ficam como estão. |
+| A do felicienradio, ou o Julia's Launcher antes da 0.3.57 | Já têm cheats F8 lá dentro: ficam como estão. |
 
 > O botão **Desinstalar** da mesma janela tira a DLL de todas as pastas onde a pôs.
 

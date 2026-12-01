@@ -1,6 +1,6 @@
 //! Who hosts the cheats, held for the whole run, and small safe wrappers around it:
 //!
-//! - an engine with mod API version 2 (Julia's Launcher 0.3.58 and later) hands its table
+//! - an engine with mod API version 2 (Julia's Launcher 0.3.57 and later) hands its table
 //!   (`victory_mod_api::ModApi`) to `victory_mod_init`: its log, its mods folder, its F8 box;
 //! - any other VIctory build (loaded from `%LOCALAPPDATA%\victory\mods`, or put in the game by the Xbox Game
 //!   Trainer launcher) has none of that: the DLL keeps its own log and folder

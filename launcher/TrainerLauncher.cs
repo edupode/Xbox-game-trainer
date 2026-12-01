@@ -2,12 +2,12 @@
 // Licensed under the GNU GPL v3 or later with an attribution term (see LICENSE): keep the credits.
 //
 // Run it and it does everything, for any VIctory build:
-//  - Julia's Launcher 0.3.58 and later (mod API 2): the cheats go in the mods folder beside its victory.exe and
+//  - Julia's Launcher 0.3.57 and later (mod API 2): the cheats go in the mods folder beside its victory.exe and
 //    the engine draws the F8 page;
 //  - NV, NV-Next, Foxhound: they load every DLL of %LOCALAPPDATA%\victory\mods, so the cheats go there;
 //  - any other build: while this program is open (or in the tray) it puts the cheats in the game when it starts.
 //    Nothing of the build is changed; the DLL finds the game and draws the F8 page in a window of its own;
-//  - builds with the F8 cheats already inside (felicienradio's, Julia's Launcher before 0.3.58) are left alone.
+//  - builds with the F8 cheats already inside (felicienradio's, Julia's Launcher before 0.3.57) are left alone.
 // When a game of another build closes, a log of it goes to edupode (on unless the player turns it off), to fix
 // what breaks on PCs we do not have.
 using System;
@@ -50,7 +50,7 @@ namespace XboxGameTrainer
         // Part of the program, shown on every screen: keep it (LICENSE, section 7(b)).
         public const string Credits = "Xbox Game Trainer by edupode - https://github.com/edupode/Xbox-game-trainer";
         public const string DllName = "victory_cheats.dll";
-        // What an engine with mod API 2 carries in its program (Julia's Launcher 0.3.58 and later).
+        // What an engine with mod API 2 carries in its program (Julia's Launcher 0.3.57 and later).
         public const string ApiMarker = "VICTORY_MOD_API=2";
         // What an engine with the F8 cheats built in carries (its mod loader's entry name).
         public const string BuiltInMarker = "victory_mod_init";
@@ -196,7 +196,7 @@ namespace XboxGameTrainer
         {
             switch (b)
             {
-                case Build.ModsFolder: return App.L("Julia's Launcher 0.3.58 or later: the engine shows the cheats", "Julia's Launcher 0.3.58 ou mais recente: o motor mostra os cheats");
+                case Build.ModsFolder: return App.L("Julia's Launcher 0.3.57 or later: the engine shows the cheats", "Julia's Launcher 0.3.57 ou mais recente: o motor mostra os cheats");
                 case Build.BuiltIn: return App.L("this build already has F8 cheats inside: nothing to add", "esta build ja tem cheats F8 la dentro: nada a acrescentar");
                 case Build.Other: return App.L("another VIctory build: the cheats go in when the game starts", "outra build VIctory: os cheats entram quando o jogo abre");
                 default: return App.L("not read", "nao lido");

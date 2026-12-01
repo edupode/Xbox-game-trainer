@@ -24,10 +24,10 @@ It works with every VIctory build, without changing any of the build's files:
 
 | Your build | What the trainer does |
 |---|---|
-| **Julia's Launcher** 0.3.58 or later | Puts `victory_cheats.dll` in the `mods` folder beside its `victory.exe`; the engine draws the F8 page. |
+| **Julia's Launcher** 0.3.57 or later | Puts `victory_cheats.dll` in the `mods` folder beside its `victory.exe`; the engine draws the F8 page. |
 | **NV, NV-Next, Foxhound** | Puts the DLL in `%LOCALAPPDATA%\victory\mods`, which these builds load by themselves. |
 | **Any other build** (Hydra, DexNom, low-end, XEN...) | While the trainer is open, it puts the DLL in the game when it starts. The DLL finds the game and draws the F8 page in a window of its own over it. |
-| felicienradio's, or Julia's Launcher before 0.3.58 | Already have F8 cheats inside: left alone. |
+| felicienradio's, or Julia's Launcher before 0.3.57 | Already have F8 cheats inside: left alone. |
 
 > **Uninstall** in the same window removes the DLL from every folder it put it in.
 
