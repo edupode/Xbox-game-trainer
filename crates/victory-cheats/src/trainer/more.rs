@@ -488,16 +488,30 @@ pub fn parse_places(text: &str) -> Vec<(String, [f32; 3])> {
         .collect()
 }
 
+/// Places every player gets at the top of GO TO PLACE (saved by edupode, 2 Dec 2026, in the game's own world):
+/// not written to anyone's `teleports.txt`.
+pub const BUILT_IN_PLACES: [(&str, [f32; 3]); 3] = [
+    ("HOME MAILBOX (CASH)", [-2325.37, -5550.42, 2.94]),
+    ("HOME SAFE (CASH)", [-2352.34, -5533.29, 7.00]),
+    ("PRODUCT STASH", [-1841.14, -2886.64, 4.97]),
+];
+
+fn built_in(name: &str, at: [f32; 3]) -> bool {
+    BUILT_IN_PLACES.iter().any(|(n, p)| *n == name && p.iter().zip(at).all(|(a, b)| (a - b).abs() < 0.01))
+}
+
 pub(super) fn load_places(dir: &std::path::Path) {
     let path = dir.join("teleports.txt");
-    *lock(&PLACES) = parse_places(&std::fs::read_to_string(&path).unwrap_or_default());
+    let mut all: Vec<(String, [f32; 3])> = BUILT_IN_PLACES.iter().map(|(n, p)| ((*n).to_owned(), *p)).collect();
+    all.extend(parse_places(&std::fs::read_to_string(&path).unwrap_or_default()).into_iter().filter(|(n, p)| !built_in(n, *p)));
+    *lock(&PLACES) = all;
     let _ = PLACES_FILE.set(path);
 }
 
 fn save_places() {
     let Some(path) = PLACES_FILE.get() else { return };
     let mut text = String::from("# Teleports for F8 (TELEPORT > GO TO PLACE): name | x y z, one a line.\n");
-    for (name, [x, y, z]) in lock(&PLACES).iter() {
+    for (name, [x, y, z]) in lock(&PLACES).iter().filter(|(n, p)| !built_in(n, *p)) {
         text.push_str(&format!("{name} | {x:.2} {y:.2} {z:.2}\n"));
     }
     if let Err(e) = std::fs::write(path, text) {
@@ -1105,7 +1119,8 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
         }
         Ask::SavePlace => {
             let Some(p) = position(ped_vehicle(ped).unwrap_or(ped)) else { return };
-            let n = places().len() + 1;
+            // Numbered after the player's own places (the built-in ones come first in the list).
+            let n = places().iter().filter(|(n, p)| !built_in(n, *p)).count() + 1;
             places().push((format!("PLACE {n}"), p));
             save_places();
             note(format!("saved as place {n} ({:.0}, {:.0}, {:.0}) in teleports.txt", p[0], p[1], p[2]));
