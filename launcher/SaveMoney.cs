@@ -267,7 +267,9 @@ namespace XboxGameTrainer
         /// with none is refused (pick up some cash in the game first).
         public static byte[] Set(byte[] jsav, int inventory, string kind, long value, List<string> log)
         {
-            if (value < 0 || value > 999999999) throw new SaveException("an amount from 0 to 999,999,999");
+            // 50,000,000 a box at most: the game adds amounts and limits in signed 32-bit numbers (a bank screen showed
+            // -$1,294,967,299 with 999,999,999 limits), and the trainer lifts the limits to that.
+            if (value < 0 || value > 50000000) throw new SaveException("an amount from 0 to 50,000,000");
             var j = Load(jsav);
             int si = Section(j, SecInv);
             var text = Text(j, si);

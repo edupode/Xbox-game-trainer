@@ -1138,7 +1138,7 @@ fn add_to_id(ped: usize, id: u64, amount: i64, key: u32) -> String {
 fn apply_amount(map: usize, inv: usize, item: usize, amount: i64, key: u32) -> String {
     let hash = rd_u64(item + 0x38).and_then(|d| rd_u32(d as usize + 0x08)).unwrap_or(0);
     let old = rd_u64(item + 0x18).unwrap_or(0) as i64;
-    let new = old.saturating_add(amount).clamp(0, 999_999_999);
+    let new = old.saturating_add(amount).clamp(0, if hash == CASH { CASH_MAX as i64 } else { 999_999_999 });
     let Some(mut r) = update_record(item, new) else { return format!("item {hash:08X}: unreadable") };
     let taken = game!(INV_APPLY_RECORD, fn(usize, usize, *const u32, *mut u8) -> bool)(map, inv, &key, r.ptr());
     let now = rd_u64(item + 0x18).unwrap_or(0);
@@ -1363,8 +1363,14 @@ fn item_definition(hash: u32) -> Option<usize> {
     (lo < n && rd_u32(arr + lo * 0x68)? == hash).then_some(arr + lo * 0x68 + 8)
 }
 
+/// The most cash one box (pocket, stash, account) holds with the limits lifted. The game adds capacities and
+/// amounts in signed 32-bit numbers: with 999,999,999 each, the bank's deposit screen showed an account limit of
+/// -$1,294,967,299 (three capacities, 2,999,999,997, wrapped; a player's picture, 2 Dec 2026). 24 capacities of
+/// 50,000,000 stay under 2^31.
+pub const CASH_MAX: u64 = 50_000_000;
+
 /// Cash without the game's limits: a thread raises each capacity in cash's definition (20,000 in a pocket and a
-/// stash early on, 5,000 to 1,500,000 elsewhere) to 999,999,999 as soon as the definition is in memory, before a
+/// stash early on, 5,000 to 1,500,000 elsewhere) to [`CASH_MAX`] as soon as the definition is in memory, before a
 /// save is loaded (a save loaded back keeps no more than the capacity; raised after the load, 20,000 stayed:
 /// 2 Dec 2026), and again whenever the game puts them back.
 /// Whether cash's limits are lifted now ([`keep_cash_unlimited`]): then all the money goes in the pocket.
@@ -1380,8 +1386,8 @@ pub fn keep_cash_unlimited() {
                 let mut raised = 0;
                 for k in 0..n {
                     let at = list + 16 * k;
-                    if let Some(v) = rd_u64(at) && v != 0 && v < 999_999_999 {
-                        cheats::write(at, &999_999_999u64.to_le_bytes());
+                    if let Some(v) = rd_u64(at) && v != 0 && v != CASH_MAX {
+                        cheats::write(at, &CASH_MAX.to_le_bytes());
                         raised += 1;
                     }
                 }
@@ -1438,7 +1444,7 @@ fn create_item(ped: usize, hash: u32, amount: i64, container: u64, slot: u32) ->
     r.put(0x08, &id1.to_le_bytes());
     r.put(0x10, &c0.to_le_bytes());
     r.put(0x18, &c1.to_le_bytes());
-    r.put(0x20, &(amount.clamp(1, 999_999_999) as u64).to_le_bytes());
+    r.put(0x20, &(amount.clamp(1, if hash == CASH { CASH_MAX as i64 } else { 999_999_999 }) as u64).to_le_bytes());
     r.put(0x28, &0x3A_FFF4_417Fu64.to_le_bytes());
     r.put(0x30, &0xDFAD_CFB3_FFFF_FFFFu64.to_le_bytes());
     r.put(0x38, &hash.to_le_bytes());

@@ -305,7 +305,7 @@ namespace XboxGameTrainer
                 moneyPanel.Controls.Add(new Label { Text = what, Font = Theme.Ui(10f, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = false, Width = 300, Height = 24, Location = new Point(14, y + 4) });
                 var f = new NumericUpDown
                 {
-                    Minimum = 0, Maximum = 999999999, Value = Math.Min(999999999, Math.Max(0, m.Value)), ThousandsSeparator = true,
+                    Minimum = 0, Maximum = 50000000, Value = Math.Min(50000000, Math.Max(0, m.Value)), ThousandsSeparator = true,
                     Width = 180, Location = new Point(320, y), Font = Theme.Ui(10f), Tag = m, Enabled = m.Rows > 0,
                 };
                 fields.Add(f);

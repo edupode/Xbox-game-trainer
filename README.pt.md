@@ -37,7 +37,7 @@ Funciona com todas as builds VIctory, sem mudar nenhum ficheiro da build:
 
 | Secção | Cheats |
 |---|---|
-| **Dinheiro** | **Qualquer quantia no bolso** (escreve-a, ou +$1.000.000), fica nos saves · com menos tira dinheiro |
+| **Dinheiro** | **Até $50.000.000 no bolso** (escreve a quantia, ou +$1.000.000), fica nos saves · com menos tira dinheiro |
 | **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes) · nunca cair · invisível · respirar debaixo de água · super salto · curar depressa · bêbado · sem gravidade · ninguém liga a ti · secar · cancelar as denúncias à polícia |
 | **Armas** | Todas as armas · qualquer arma pelo nome (93) |
 | **Veículos** | Qualquer veículo pelo nome (327) · os 8 carros dos cheats do jogo · reparar · endireitar · impulso · sem danos · pneus à prova de bala · carro repara-se sozinho · carro mais rápido · carro inquebrável (sem mossas) · carro sempre limpo · este carro passa a ser teu · destrancar os carros à volta |
@@ -52,13 +52,14 @@ Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valo
 
 - O dinheiro vai logo para o bolso e podes gastá-lo; o HUD mostra o novo valor na próxima apanha ou no próximo load.
 - O jogo corta o bolso a **$20.000** quando carrega um save. O trainer tira esse limite quando o jogo arranca, por isso **tem o trainer ligado quando carregares um save com mais**: sem ele, o bolso volta a $20.000.
+- **$50.000.000 por caixa no máximo** (bolso, esconderijo, conta). O jogo soma o dinheiro em números de 32 bits: com limites mais altos (a 1.2.0 e a 1.3.0 usavam 999.999.999) o banco mostrava um limite da conta negativo. Um save com mais fica com $50.000.000 quando carrega com a 1.3.1.
 
 ## Editor de saves
 
 O botão **Editor de saves** do launcher abre os teus saves (encontra sozinho as pastas de saves do jogo, ou escolhes
 uma):
 
-- **Dinheiro**: o dinheiro de cada personagem no bolso e guardado em casa, com a quantia que quiseres.
+- **Dinheiro**: o dinheiro de cada personagem no bolso e guardado em casa, com a quantia que quiseres até $50.000.000.
 - **Exportar JSON / Importar JSON**: o save inteiro num ficheiro de texto, para mudar o resto à mão e voltar a pô-lo.
 - Antes de cada mudança fica uma cópia do save em `%LOCALAPPDATA%\XboxGameTrainer\save-backups` (**Cópias** abre-a).
 - Fecha o jogo primeiro. Com mais de $20.000 por personagem, carrega o save com o trainer ligado (ver acima).
