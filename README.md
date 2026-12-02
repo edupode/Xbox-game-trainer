@@ -38,12 +38,12 @@ It works with every VIctory build, without changing any of the build's files:
 | Section | Cheats |
 |---|---|
 | **Money** | **Any amount in your pocket** (type it, or +$1,000,000), kept in your saves · a minus takes money away |
-| **Player** | Invincible · infinite ammo · infinite stamina · never wanted · run speed up to 2x · heal now · wanted level 0-6 · noclip (fly through walls) · never fall over · invisible · breathe under water · super jump |
+| **Player** | Invincible · infinite ammo · infinite stamina · never wanted · run speed up to 2x · heal now · wanted level 0-6 · noclip (fly through walls) · never fall over · invisible · breathe under water · super jump · heal fast · drunk · no gravity · everyone ignores you · dry off · call off the police reports |
 | **Weapons** | Give all weapons · any weapon by name (93) |
-| **Vehicles** | Spawn any vehicle by name (327) · the game's 8 cheat cars · repair · flip upright · boost · no damage · bulletproof tyres · car repairs itself · faster car |
+| **Vehicles** | Spawn any vehicle by name (327) · the game's 8 cheat cars · repair · flip upright · boost · no damage · bulletproof tyres · car repairs itself · faster car · unbreakable car (no dents) · car always clean · make this car yours · unlock the cars around |
 | **Teleport** | To the map waypoint · 10 m ahead · save places and go back to them · home mailbox, home safe and a product stash for every player |
-| **World** | Time of day · freeze time · any weather · slow motion · **people and traffic density** (fewer = more FPS) |
-| **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area · bodyguards · blow up the cars around · explosion ahead · pop the heads around |
+| **World** | Time of day · freeze time · any weather · slow motion · **people and traffic density** (fewer = more FPS) · put out the fires around |
+| **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area · bodyguards · blow up the cars around · explosion ahead · pop the heads around · people run from you |
 | **Memory** | Search the game's memory for a value, keep it, set it, freeze it · named values from `cheats.txt` |
 
 Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **letters** jump in lists, **Page Up/Down** ten at a time, **Esc** or **F8** close.
@@ -52,6 +52,18 @@ Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **lett
 
 - The money goes in your pocket at once and you can spend it; the HUD shows the new figure at your next pickup or the next load.
 - The game normally cuts the pocket to **$20,000** when a save loads. The trainer lifts that limit when the game starts, so **keep the trainer on when you load a save with more**: loaded without it, the pocket goes back to $20,000.
+
+## Save editor
+
+The **Save editor** button in the launcher opens your saves (it finds the game's save folders by itself, or you
+pick one):
+
+- **Money**: each character's cash in the pocket and stash at home, set to any amount.
+- **Export JSON / Import JSON**: the whole save as a text file, to change anything else by hand and put it back.
+- A copy of the save goes to `%LOCALAPPDATA%\XboxGameTrainer\save-backups` before every change (**Backups** opens it).
+- Close the game first. Over $20,000 a character, load the save with the trainer on (see above).
+- The game's save keys are not part of the trainer: the first time, **Download the key file** fetches the file a
+  third party publishes them in and checks it, or **Load a key file** takes a copy you have.
 
 ## Game logs
 

@@ -38,12 +38,12 @@ Funciona com todas as builds VIctory, sem mudar nenhum ficheiro da build:
 | Secção | Cheats |
 |---|---|
 | **Dinheiro** | **Qualquer quantia no bolso** (escreve-a, ou +$1.000.000), fica nos saves · com menos tira dinheiro |
-| **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes) · nunca cair · invisível · respirar debaixo de água · super salto |
+| **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes) · nunca cair · invisível · respirar debaixo de água · super salto · curar depressa · bêbado · sem gravidade · ninguém liga a ti · secar · cancelar as denúncias à polícia |
 | **Armas** | Todas as armas · qualquer arma pelo nome (93) |
-| **Veículos** | Qualquer veículo pelo nome (327) · os 8 carros dos cheats do jogo · reparar · endireitar · impulso · sem danos · pneus à prova de bala · carro repara-se sozinho · carro mais rápido |
+| **Veículos** | Qualquer veículo pelo nome (327) · os 8 carros dos cheats do jogo · reparar · endireitar · impulso · sem danos · pneus à prova de bala · carro repara-se sozinho · carro mais rápido · carro inquebrável (sem mossas) · carro sempre limpo · este carro passa a ser teu · destrancar os carros à volta |
 | **Teleporte** | Para o ponto marcado no mapa · 10 m em frente · gravar sítios e voltar a eles · caixa do correio e cofre de casa e um esconderijo de produto para cada jogador |
-| **Mundo** | Hora do dia · parar o tempo · qualquer tempo (meteorologia) · câmara lenta · **densidade de pessoas e trânsito** (menos = mais FPS) |
-| **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona · guarda-costas · rebentar os carros à volta · explosão à frente · rebentar as cabeças à volta |
+| **Mundo** | Hora do dia · parar o tempo · qualquer tempo (meteorologia) · câmara lenta · **densidade de pessoas e trânsito** (menos = mais FPS) · apagar os fogos à volta |
+| **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona · guarda-costas · rebentar os carros à volta · explosão à frente · rebentar as cabeças à volta · as pessoas fogem de ti |
 | **Memória** | Procurar um valor na memória do jogo, guardá-lo, mudá-lo, congelá-lo · valores com nome do `cheats.txt` |
 
 Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valor, **letras** saltam nas listas, **Page Up/Down** de dez em dez, **Esc** ou **F8** fecha.
@@ -52,6 +52,18 @@ Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valo
 
 - O dinheiro vai logo para o bolso e podes gastá-lo; o HUD mostra o novo valor na próxima apanha ou no próximo load.
 - O jogo corta o bolso a **$20.000** quando carrega um save. O trainer tira esse limite quando o jogo arranca, por isso **tem o trainer ligado quando carregares um save com mais**: sem ele, o bolso volta a $20.000.
+
+## Editor de saves
+
+O botão **Editor de saves** do launcher abre os teus saves (encontra sozinho as pastas de saves do jogo, ou escolhes
+uma):
+
+- **Dinheiro**: o dinheiro de cada personagem no bolso e guardado em casa, com a quantia que quiseres.
+- **Exportar JSON / Importar JSON**: o save inteiro num ficheiro de texto, para mudar o resto à mão e voltar a pô-lo.
+- Antes de cada mudança fica uma cópia do save em `%LOCALAPPDATA%\XboxGameTrainer\save-backups` (**Cópias** abre-a).
+- Fecha o jogo primeiro. Com mais de $20.000 por personagem, carrega o save com o trainer ligado (ver acima).
+- As chaves dos saves não vêm com o trainer: da primeira vez, **Descarregar o ficheiro das chaves** vai buscar o
+  ficheiro onde um terceiro as publica e verifica-o, ou **Carregar um ficheiro de chaves** usa uma cópia que tenhas.
 
 ## Logs do jogo
 

@@ -35,14 +35,14 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("edupode")]
 [assembly: AssemblyProduct("Xbox Game Trainer")]
 [assembly: AssemblyCopyright("edupode. GPL-3.0-or-later with attribution. github.com/edupode/Xbox-game-trainer")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace XboxGameTrainer
 {
     static class App
     {
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
         public const string Repo = "edupode/Xbox-game-trainer";
         public const string Page = "https://github.com/edupode/Xbox-game-trainer";
         public const string Discord = "https://discord.gg/gtaport";
@@ -357,6 +357,9 @@ namespace XboxGameTrainer
             discordLink.LinkClicked += (s, e) => Open(App.Discord);
             Controls.Add(discord);
             Controls.Add(discordLink);
+            var saves = new FlatButton(App.L("Save editor", "Editor de saves"), false) { Location = new Point(396, y), Width = 200 };
+            saves.Click += (s, e) => { using (var f = new SaveEditorForm()) f.ShowDialog(this); };
+            Controls.Add(saves);
             y += 52;
 
             // The credits: part of the program, on its main window, always.

@@ -14,3 +14,6 @@ It is built on:
 | ScriptHook VI's NativeDB (github.com/adraenor/scripthook-vi) | Native names and parameter types | CC BY 4.0 |
 | VIctory and its forks (felicienradio/cold-project-vi, trustno1-coder/VIctory-NVIDIA, readmet3xt-lab/foxhound) | The engine the trainer runs in, and its mod loader | GPL-3.0-or-later |
 | Julia's Launcher (edupode/cold-project-vi, `edupode` branch) | The launcher this one borrows from (the log package, the PC ID), and the mod API version 2 | GPL-3.0-or-later |
+| Save Garage, by NotHGM (github.com/NotHGM/save-garage) | Where the money is in a save (the inventory and stats sections) and how a save is checked, which the launcher's save editor follows; the fingerprint the downloaded keys are checked against | GPL-3.0 |
+| alfizari (github.com/alfizari/GTA-6-Save-decrypt) | How the save files are encrypted and sealed; the file the save editor downloads the keys from, on the player's click (the keys are not in this program) | see their repository |
+| gta6-ps5-to-victory, by Noamb15 (github.com/Noamb15/gta6-ps5-to-victory) | The save container (the header and its checksum, the compressed block, the integrity trailer, the Save Game Header), by way of Save Garage's port | MIT |

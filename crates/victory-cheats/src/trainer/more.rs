@@ -118,8 +118,40 @@ const SET_PED_AS_GROUP_MEMBER: Native = native("SET_PED_AS_GROUP_MEMBER", 0x04BD
 const GET_PED_GROUP_INDEX: Native = native("GET_PED_GROUP_INDEX", 0x04BC_C890, 0x4B18_598A_0E9D_1ECC);
 const IS_PED_JUMPING: Native = native("IS_PED_JUMPING", 0x04BD_0EA0, 0xFF5F_4068_3125_43A6);
 const SET_ENTITY_VELOCITY: Native = native("SET_ENTITY_VELOCITY", 0x03C1_4F10, 0x9169_2E90_E366_4484);
+// The third batch (2 Dec 2026), each handler read in the exe for its cells: an entity (two cells) then a flag or a
+// float at +0x10; the drunk one a flag then a float; the player's own ones a player number (0, the one player).
+const SET_ENTITY_INVINCIBLE: Native = native("SET_ENTITY_INVINCIBLE", 0x03C1_4370, 0x3BD9_0347_5A3C_78C9);
+const SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED: Native = native("SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED", 0x04A9_2270, 0x17EE_ABE3_B407_ECE5);
+const SET_VEHICLE_STRONG: Native = native("SET_VEHICLE_STRONG", 0x04A9_49C0, 0x3607_7FC2_54CE_AAEA);
+const SET_VEHICLE_WHEELS_CAN_BREAK: Native = native("SET_VEHICLE_WHEELS_CAN_BREAK", 0x04A9_4F50, 0xFD8A_0488_7C6E_C83B);
+const SET_VEHICLE_DIRT_LEVEL: Native = native("SET_VEHICLE_DIRT_LEVEL", 0x04A9_2AA0, 0x116E_A2F5_8A73_CB9F);
+const SET_VEHICLE_MUD_LEVEL: Native = native("_SET_VEHICLE_MUD_LEVEL", 0x04A9_06D0, 0x9B34_CD75_B2EA_1B68);
+const SET_VEHICLE_IS_STOLEN: Native = native("SET_VEHICLE_IS_STOLEN", 0x04A9_3AF0, 0x200D_A365_93CD_037E);
+const SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER: Native = native("SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER", 0x04A9_35A0, 0x12C6_863A_44A5_C057);
+const SET_VEHICLE_INFLUENCES_WANTED_LEVEL: Native = native("SET_VEHICLE_INFLUENCES_WANTED_LEVEL", 0x04A9_3970, 0x02AF_E25D_3E7B_D0BF);
+/// (vehicle, state): 1 unlocked, as the scripts use it.
+const SET_VEHICLE_DOORS_LOCKED: Native = native("SET_VEHICLE_DOORS_LOCKED", 0x04A9_2FE0, 0xF8A2_AA26_6908_7595);
+/// (ped, on, how drunk 0..1).
+const SET_PED_DRUNKNESS: Native = native("_SET_PED_DRUNKNESS", 0x04BD_8C40, 0xA4FB_052C_BF93_30AA);
+const SET_PED_GRAVITY: Native = native("SET_PED_GRAVITY", 0x04BD_8F40, 0x4952_69F5_600B_B849);
+const SET_EVERYONE_IGNORE_PLAYER: Native = native("SET_EVERYONE_IGNORE_PLAYER", 0x03E9_0490, 0x76DA_47AD_CB9C_F589);
+/// (player number, multiplier).
+const SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER: Native = native("SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER", 0x0450_7FD0, 0x1430_8F21_7766_3DBB);
+/// (player's ped), each frame.
+const SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME: Native = native("SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME", 0x03E9_0040, 0xD0E2_14F5_2A3E_6759);
+/// (centre as a vector, radius).
+const STOP_FIRE_IN_RANGE: Native = native("STOP_FIRE_IN_RANGE", 0x03C1_74E0, 0x42BD_E8F7_24C7_0DB8);
+const CANCEL_ALL_POLICE_REPORTS: Native = native("CANCEL_ALL_POLICE_REPORTS", 0x04BF_26C0, 0x898F_4E90_4B06_F050);
+/// (ped, 0..1).
+const SET_PED_WETNESS_AMOUNT: Native = native("_SET_PED_WETNESS_AMOUNT", 0x04BD_AAC0, 0x8F17_5D34_0630_0A44);
+/// (script name's joaat) -> whether the game has such a script.
+const DOES_SCRIPT_WITH_NAME_HASH_EXIST: Native = native("DOES_SCRIPT_WITH_NAME_HASH_EXIST", 0x0446_8C70, 0x609D_7D7B_5CB1_768B);
 const DENSITY: [Native; 5] = [AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY];
-const NATIVES: [Native; 24] = [
+const NATIVES: [Native; 43] = [
+    SET_ENTITY_INVINCIBLE, SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED, SET_VEHICLE_STRONG, SET_VEHICLE_WHEELS_CAN_BREAK, SET_VEHICLE_DIRT_LEVEL,
+    SET_VEHICLE_MUD_LEVEL, SET_VEHICLE_IS_STOLEN, SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER, SET_VEHICLE_INFLUENCES_WANTED_LEVEL, SET_VEHICLE_DOORS_LOCKED,
+    SET_PED_DRUNKNESS, SET_PED_GRAVITY, SET_EVERYONE_IGNORE_PLAYER, SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER, SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME,
+    STOP_FIRE_IN_RANGE, CANCEL_ALL_POLICE_REPORTS, SET_PED_WETNESS_AMOUNT, DOES_SCRIPT_WITH_NAME_HASH_EXIST,
     REQUEST_MODEL, TASK_COMBAT_PED, GIVE_WEAPON_COLLECTION_TO_PED, SET_PED_COMBAT_ATTRIBUTES, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, SET_PED_KEEP_TASK,
     AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY,
     SET_PED_CAN_RAGDOLL, SET_ENTITY_VISIBLE, SET_VEHICLE_TYRES_CAN_BURST, SET_VEHICLE_FIXED, ADD_EXPLOSION, EXPLODE_VEHICLE, EXPLODE_PED_HEAD,
@@ -349,6 +381,18 @@ pub enum Ask {
     ExplosionAhead,
     /// The heads of the people around.
     PopHeads,
+    /// The player's vehicle as the player's own: not stolen, no wanted level for it, doors open.
+    CarMine,
+    /// The doors of the vehicles around unlocked.
+    UnlockCars,
+    /// The fires around put out.
+    PutOutFires,
+    /// The police reports on the player called off.
+    CallOffPolice,
+    /// The player dry.
+    DryOff,
+    /// Which of the names in [`PROBE`] the game has a script of, in the log (the watch file's `scriptexists`).
+    ProbeScripts,
     /// More of an item the player has (by definition hash; the `n`th such item): money is currency_cash.
     AddAmount { hash: u32, amount: i64, n: u8 },
     /// A new item of definition `hash`, `amount` of it, in the container whose id ends in `container`.
@@ -391,6 +435,15 @@ impl Ask {
             Ask::ExplodeCars => &[EXPLODE_VEHICLE.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::ExplosionAhead => &[ADD_EXPLOSION.site],
             Ask::PopHeads => &[EXPLODE_PED_HEAD.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::CarMine => &[
+                SET_VEHICLE_IS_STOLEN.site, SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER.site, SET_VEHICLE_INFLUENCES_WANTED_LEVEL.site,
+                SET_VEHICLE_DOORS_LOCKED.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51,
+            ],
+            Ask::UnlockCars => &[SET_VEHICLE_DOORS_LOCKED.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::PutOutFires => &[STOP_FIRE_IN_RANGE.site],
+            Ask::CallOffPolice => &[CANCEL_ALL_POLICE_REPORTS.site],
+            Ask::DryOff => &[SET_PED_WETNESS_AMOUNT.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::ProbeScripts => &[DOES_SCRIPT_WITH_NAME_HASH_EXIST.site],
             Ask::AddAmount { .. } | Ask::CreateItem { .. } | Ask::AddToId { .. } => &[super::INVENTORY_GET, INV_APPLY_RECORD],
             Ask::ListInventory | Ask::ListListeners => &[super::INVENTORY_GET],
             Ask::Capacity { .. } => &[super::INVENTORY_GET],
@@ -415,10 +468,17 @@ pub enum Toggle {
     AutoRepair,
     SuperJump,
     FastCar,
+    StrongCar,
+    CleanCar,
+    Drunk,
+    NoGravity,
+    Ignored,
+    PeopleFlee,
+    FastHeal,
 }
 
 impl Toggle {
-    pub const ALL: [Toggle; 10] = [
+    pub const ALL: [Toggle; 17] = [
         Toggle::Noclip,
         Toggle::FreezeClock,
         Toggle::CarNoDamage,
@@ -429,6 +489,13 @@ impl Toggle {
         Toggle::AutoRepair,
         Toggle::SuperJump,
         Toggle::FastCar,
+        Toggle::StrongCar,
+        Toggle::CleanCar,
+        Toggle::Drunk,
+        Toggle::NoGravity,
+        Toggle::Ignored,
+        Toggle::PeopleFlee,
+        Toggle::FastHeal,
     ];
 
     pub fn label(self) -> &'static str {
@@ -443,6 +510,13 @@ impl Toggle {
             Toggle::AutoRepair => "CAR REPAIRS ITSELF",
             Toggle::SuperJump => "SUPER JUMP",
             Toggle::FastCar => "FASTER CAR",
+            Toggle::StrongCar => "UNBREAKABLE CAR (NO DENTS)",
+            Toggle::CleanCar => "CAR ALWAYS CLEAN",
+            Toggle::Drunk => "DRUNK",
+            Toggle::NoGravity => "NO GRAVITY",
+            Toggle::Ignored => "EVERYONE IGNORES YOU",
+            Toggle::PeopleFlee => "PEOPLE RUN FROM YOU",
+            Toggle::FastHeal => "HEAL FAST",
         }
     }
 
@@ -458,11 +532,50 @@ impl Toggle {
             Toggle::AutoRepair => &[SET_VEHICLE_FIXED.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Toggle::SuperJump => &[IS_PED_JUMPING.site, SET_ENTITY_VELOCITY.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::FastCar => &[MODIFY_VEHICLE_TOP_SPEED.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Toggle::StrongCar => &[
+                SET_ENTITY_INVINCIBLE.site, SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED.site, SET_VEHICLE_STRONG.site, SET_VEHICLE_WHEELS_CAN_BREAK.site,
+                super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51,
+            ],
+            Toggle::CleanCar => &[SET_VEHICLE_DIRT_LEVEL.site, SET_VEHICLE_MUD_LEVEL.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Toggle::Drunk => &[SET_PED_DRUNKNESS.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::NoGravity => &[SET_PED_GRAVITY.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::Ignored => &[SET_EVERYONE_IGNORE_PLAYER.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::PeopleFlee => &[SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::FastHeal => &[SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER.site, super::ENTITY_TO_SCRIPT_HANDLE],
         }
     }
 }
 
-static TOGGLES: [AtomicBool; 10] = [const { AtomicBool::new(false) }; 10];
+static TOGGLES: [AtomicBool; 17] = [const { AtomicBool::new(false) }; 17];
+/// The explosion kind `Ask::ExplosionAhead` asks for (the watch file's `explosiontype`). Kind 0 makes nothing in
+/// this game; 1 is a fireball (seen 2 Dec 2026), 2 to 4 smoke and fire.
+static EXPLOSION_KIND: AtomicU32 = AtomicU32::new(1);
+
+pub fn set_explosion_kind(kind: u32) {
+    EXPLOSION_KIND.store(kind, Ordering::Relaxed);
+}
+
+/// Script names `Ask::ProbeScripts` asks the game about.
+static PROBE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+pub fn probe_scripts(names: &[&str]) {
+    if let Ok(mut p) = PROBE.lock() {
+        p.extend(names.iter().map(|n| n.to_lowercase()));
+    }
+}
+
+/// The game's name hash (Jenkins one-at-a-time, lower case).
+fn joaat(s: &str) -> u32 {
+    let mut h: u32 = 0;
+    for b in s.bytes() {
+        h = h.wrapping_add(u32::from(b.to_ascii_lowercase()));
+        h = h.wrapping_add(h << 10);
+        h ^= h >> 6;
+    }
+    h = h.wrapping_add(h << 3);
+    h ^= h >> 11;
+    h.wrapping_add(h << 15)
+}
 /// The new switches as last applied (a bit per `Toggle`), so turning one off is applied once.
 static APPLIED: AtomicU32 = AtomicU32::new(0);
 /// Whether the player was jumping at the last frame (`Toggle::SuperJump`).
@@ -1792,8 +1905,9 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             let d = f32::from_bits(EXPLOSION_AHEAD.load(Ordering::Relaxed));
             let v = vcells([p[0] + f[0] * d, p[1] + f[1] * d, p[2]]);
             // A grenade's kind (0), full damage, heard, seen, the camera shaken.
-            call(ADD_EXPLOSION, &mut [v[0], v[1], 0, fcell(1.0), 1, 0, fcell(1.0)]);
-            note(format!("an explosion {d} m ahead"));
+            let kind = EXPLOSION_KIND.load(Ordering::Relaxed);
+            call(ADD_EXPLOSION, &mut [v[0], v[1], u64::from(kind), fcell(1.0), 1, 0, fcell(1.0)]);
+            note(format!("an explosion of kind {kind} {d} m ahead"));
         }
         Ask::AddAmount { hash, amount, n } => note(add_amount(ped, hash, amount, n)),
         Ask::CreateItem { hash, amount, container, slot } => note(create_item(ped, hash, amount, container, slot)),
@@ -1802,6 +1916,55 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
         Ask::ListListeners => note(list_listeners(ped)),
         Ask::AddMoney(amount) => note(add_money(ped, amount)),
         Ask::Capacity { hash, set } => note(capacity(ped, hash, set)),
+        Ask::CarMine => {
+            let Some(h) = ped_vehicle(ped).and_then(handle) else {
+                note("not in a vehicle".to_owned());
+                return;
+            };
+            call(SET_VEHICLE_IS_STOLEN, &mut [h[0], h[1], 0]);
+            call(SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER, &mut [h[0], h[1], 1]);
+            call(SET_VEHICLE_INFLUENCES_WANTED_LEVEL, &mut [h[0], h[1], 0]);
+            call(SET_VEHICLE_DOORS_LOCKED, &mut [h[0], h[1], 1]);
+            note("this vehicle is yours now".to_owned());
+        }
+        Ask::UnlockCars => {
+            let Some(c) = position(ped) else { return };
+            let mut n = 0;
+            for v in live(VEHICLE_POOL).into_iter().filter(|&v| near(v, c, 40.0)).take(30) {
+                if let Some(h) = handle(v) {
+                    call(SET_VEHICLE_DOORS_LOCKED, &mut [h[0], h[1], 1]);
+                    n += 1;
+                }
+            }
+            note(format!("{n} vehicles unlocked"));
+        }
+        Ask::PutOutFires => {
+            let Some(c) = position(ped) else { return };
+            let v = vcells(c);
+            call(STOP_FIRE_IN_RANGE, &mut [v[0], v[1], fcell(80.0)]);
+            note("fires put out".to_owned());
+        }
+        Ask::CallOffPolice => {
+            call(CANCEL_ALL_POLICE_REPORTS, &mut []);
+            note("police reports called off".to_owned());
+        }
+        Ask::DryOff => {
+            if let Some(h) = handle(ped) {
+                call(SET_PED_WETNESS_AMOUNT, &mut [h[0], h[1], fcell(0.0)]);
+            }
+            note("dry".to_owned());
+        }
+        Ask::ProbeScripts => {
+            let names: Vec<String> = PROBE.lock().map(|mut p| std::mem::take(&mut *p)).unwrap_or_default();
+            let mut found = Vec::new();
+            for n in &names {
+                let r = call_ret(DOES_SCRIPT_WITH_NAME_HASH_EXIST, &mut [u64::from(joaat(n))], 1);
+                if r[0] & 0xFF != 0 {
+                    found.push(n.as_str());
+                }
+            }
+            note(format!("scripts: {} asked, found {}: {}", names.len(), found.len(), found.join(" ")));
+        }
         Ask::PopHeads => {
             let mut n = 0;
             for p in people_around(ped, 40.0, 20) {
@@ -2044,7 +2207,10 @@ fn new_switches(ped: usize) {
     let mut now_applied = 0;
     let me = handle(ped);
     let car = ped_vehicle(ped).and_then(handle);
-    for t in [Toggle::NoRagdoll, Toggle::Invisible, Toggle::InfiniteBreath, Toggle::TyresProof, Toggle::AutoRepair, Toggle::FastCar] {
+    for t in [
+        Toggle::NoRagdoll, Toggle::Invisible, Toggle::InfiniteBreath, Toggle::TyresProof, Toggle::AutoRepair, Toggle::FastCar,
+        Toggle::StrongCar, Toggle::CleanCar, Toggle::Drunk, Toggle::NoGravity, Toggle::Ignored, Toggle::PeopleFlee, Toggle::FastHeal,
+    ] {
         if !available(t) {
             continue;
         }
@@ -2053,7 +2219,7 @@ fn new_switches(ped: usize) {
             continue;
         }
         let target = match t {
-            Toggle::TyresProof | Toggle::AutoRepair | Toggle::FastCar => car,
+            Toggle::TyresProof | Toggle::AutoRepair | Toggle::FastCar | Toggle::StrongCar | Toggle::CleanCar => car,
             _ => me,
         };
         let Some(h) = target else { continue };
@@ -2064,6 +2230,21 @@ fn new_switches(ped: usize) {
             Toggle::TyresProof => call(SET_VEHICLE_TYRES_CAN_BURST, &mut [h[0], h[1], u64::from(!on)]),
             Toggle::AutoRepair if on => call(SET_VEHICLE_FIXED, &mut [h[0], h[1]]),
             Toggle::FastCar => call(MODIFY_VEHICLE_TOP_SPEED, &mut [h[0], h[1], fcell(if on { 60.0 } else { 0.0 })]),
+            Toggle::StrongCar => {
+                call(SET_ENTITY_INVINCIBLE, &mut [h[0], h[1], u64::from(on)]);
+                call(SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED, &mut [h[0], h[1], u64::from(!on)]);
+                call(SET_VEHICLE_STRONG, &mut [h[0], h[1], u64::from(on)]);
+                call(SET_VEHICLE_WHEELS_CAN_BREAK, &mut [h[0], h[1], u64::from(!on)]);
+            }
+            Toggle::CleanCar if on => {
+                call(SET_VEHICLE_DIRT_LEVEL, &mut [h[0], h[1], fcell(0.0)]);
+                call(SET_VEHICLE_MUD_LEVEL, &mut [h[0], h[1], fcell(0.0)]);
+            }
+            Toggle::Drunk => call(SET_PED_DRUNKNESS, &mut [h[0], h[1], u64::from(on), fcell(if on { 1.0 } else { 0.0 })]),
+            Toggle::NoGravity => call(SET_PED_GRAVITY, &mut [h[0], h[1], u64::from(!on)]),
+            Toggle::Ignored => call(SET_EVERYONE_IGNORE_PLAYER, &mut [h[0], h[1], u64::from(on)]),
+            Toggle::PeopleFlee if on => call(SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME, &mut [h[0], h[1]]),
+            Toggle::FastHeal => call(SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER, &mut [0, fcell(if on { 20.0 } else { 1.0 })]),
             _ => {}
         }
         if on {

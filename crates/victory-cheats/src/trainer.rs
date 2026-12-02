@@ -441,6 +441,24 @@ pub fn command(words: &[&str]) -> String {
             _ => return "trainer: explosion [metres 1-100]".to_owned(),
         },
         ["popheads"] => act(Action::More(more::Ask::PopHeads)),
+        ["carmine"] => act(Action::More(more::Ask::CarMine)),
+        ["unlockcars"] => act(Action::More(more::Ask::UnlockCars)),
+        ["putoutfires"] => act(Action::More(more::Ask::PutOutFires)),
+        ["calloffpolice"] => act(Action::More(more::Ask::CallOffPolice)),
+        ["dryoff"] => act(Action::More(more::Ask::DryOff)),
+        // The explosion kind `explosion` asks for (tests): `trainer explosiontype 13`.
+        ["explosiontype", k] => match k.parse::<u32>() {
+            Ok(k) => {
+                more::set_explosion_kind(k);
+                return format!("trainer: explosion kind {k}");
+            }
+            Err(_) => return "trainer: explosiontype <n>".to_owned(),
+        },
+        // Whether the game has scripts of these names (looking for developer leftovers): `trainer scriptexists debug main`.
+        ["scriptexists", names @ ..] if !names.is_empty() => {
+            more::probe_scripts(names);
+            act(Action::More(more::Ask::ProbeScripts))
+        }
         // More of an item held, through the game's inventory record (tests): `trainer addamount 7c407083 5000 [n]`.
         ["addamount", h, a, rest @ ..] => match (u32::from_str_radix(h.trim_start_matches("0x"), 16), a.parse::<i64>(), rest.first().map_or(Ok(0), |n| n.parse::<u8>())) {
             (Ok(hash), Ok(amount), Ok(n)) => act(Action::More(more::Ask::AddAmount { hash, amount, n })),

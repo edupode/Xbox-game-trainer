@@ -131,18 +131,23 @@ enum T {
     ExplodeCars,
     Explosion,
     PopHeads,
+    CarMine,
+    UnlockCars,
+    PutOutFires,
+    CallOffPolice,
+    DryOff,
     /// Money in the pocket: 10,000, or a million.
     Money(bool),
 }
 
 /// The trainer's sections, in the menu's order.
 const SECTIONS: [(&str, &[T]); 6] = [
-    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Toggle(3), T::Toggle(4), T::Toggle(5), T::Toggle(8), T::Money(false), T::Money(true), T::Run, T::Heal, T::Wanted, T::AllowWeapons, T::GameHealth]),
+    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Toggle(3), T::Toggle(4), T::Toggle(5), T::Toggle(8), T::Toggle(16), T::Toggle(12), T::Toggle(13), T::Toggle(14), T::Money(false), T::Money(true), T::Run, T::Heal, T::DryOff, T::Wanted, T::CallOffPolice, T::AllowWeapons, T::GameHealth]),
     ("WEAPONS", &[T::GiveAll, T::Weapon]),
-    ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2), T::Toggle(6), T::Toggle(7), T::Toggle(9)]),
+    ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2), T::Toggle(10), T::Toggle(6), T::Toggle(7), T::Toggle(9), T::Toggle(11), T::CarMine, T::UnlockCars]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
-    ("WORLD", &[T::Density, T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow]),
-    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::Bodyguards, T::LaunchCars, T::LaunchPeople, T::ExplodeCars, T::Explosion, T::PopHeads, T::Clear]),
+    ("WORLD", &[T::Density, T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow, T::PutOutFires]),
+    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::Toggle(15), T::Bodyguards, T::LaunchCars, T::LaunchPeople, T::ExplodeCars, T::Explosion, T::PopHeads, T::Clear]),
 ];
 
 /// The next index of a list of `len` (`by` steps, round).
@@ -454,6 +459,11 @@ impl Page {
             Row::Trainer(T::ExplodeCars) => self.ask(Ask::ExplodeCars),
             Row::Trainer(T::Explosion) => self.ask(Ask::ExplosionAhead),
             Row::Trainer(T::PopHeads) => self.ask(Ask::PopHeads),
+            Row::Trainer(T::CarMine) => self.ask(Ask::CarMine),
+            Row::Trainer(T::UnlockCars) => self.ask(Ask::UnlockCars),
+            Row::Trainer(T::PutOutFires) => self.ask(Ask::PutOutFires),
+            Row::Trainer(T::CallOffPolice) => self.ask(Ask::CallOffPolice),
+            Row::Trainer(T::DryOff) => self.ask(Ask::DryOff),
             Row::Trainer(T::Money(big)) => {
                 // The plain line takes any amount typed (a minus takes money away); 10,000 when none is.
                 let typed = if big { None } else { self.typed.parse::<i64>().ok() };
@@ -665,6 +675,11 @@ impl Page {
             T::ExplodeCars => ("BLOW UP THE CARS AROUND", enter(Ask::ExplodeCars)),
             T::Explosion => ("EXPLOSION AHEAD", enter(Ask::ExplosionAhead)),
             T::PopHeads => ("POP THE HEADS AROUND", enter(Ask::PopHeads)),
+            T::CarMine => ("MAKE THIS CAR YOURS", enter(Ask::CarMine)),
+            T::UnlockCars => ("UNLOCK THE CARS AROUND", enter(Ask::UnlockCars)),
+            T::PutOutFires => ("PUT OUT THE FIRES AROUND", enter(Ask::PutOutFires)),
+            T::CallOffPolice => ("CALL OFF THE POLICE REPORTS", enter(Ask::CallOffPolice)),
+            T::DryOff => ("DRY OFF", enter(Ask::DryOff)),
             T::Money(true) => ("MONEY +$1,000,000", enter(Ask::AddMoney(0))),
             T::Money(false) => (
                 "MONEY: TYPE AN AMOUNT (- TAKES)",

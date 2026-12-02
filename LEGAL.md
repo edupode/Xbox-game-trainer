@@ -12,6 +12,13 @@ GPL-3.0 with an attribution term ([LICENSE](LICENSE)).
   took from other open projects that are credited in [CREDITS.md](CREDITS.md). They are facts needed
   for interoperability, not copies of anyone's code.
 
+## The save editor
+
+The launcher's save editor needs the game's save keys to read and write your own saves. They are not in this
+repository or in its releases: when you ask for them, the launcher downloads the file a third party publishes them
+in, checks it against a fingerprint, and keeps a copy on your PC; or you load a copy you have. Nothing in that file
+is run. It edits only saves on your own PC, and keeps a copy of each one before changing it.
+
 ## What you need
 
 You need your **own legally obtained copy** of the game you play, run through an emulator you are
