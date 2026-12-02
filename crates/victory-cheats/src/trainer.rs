@@ -430,6 +430,36 @@ pub fn command(words: &[&str]) -> String {
             _ => return "trainer: explosion [metres 1-100]".to_owned(),
         },
         ["popheads"] => act(Action::More(more::Ask::PopHeads)),
+        // More of an item held, through the game's inventory record (tests): `trainer addamount 7c407083 5000 [n]`.
+        ["addamount", h, a, rest @ ..] => match (u32::from_str_radix(h.trim_start_matches("0x"), 16), a.parse::<i64>(), rest.first().map_or(Ok(0), |n| n.parse::<u8>())) {
+            (Ok(hash), Ok(amount), Ok(n)) => act(Action::More(more::Ask::AddAmount { hash, amount, n })),
+            _ => return "trainer: addamount <hex hash> <amount> [n]".to_owned(),
+        },
+        // A new item in a container (tests): `trainer createitem 7c407083 5000 f4f89353b126003f`.
+        ["createitem", h, a, c, rest @ ..] => match (
+            u32::from_str_radix(h.trim_start_matches("0x"), 16),
+            a.parse::<i64>(),
+            u64::from_str_radix(c.trim_start_matches("0x"), 16),
+            rest.first().map_or(Ok(0), |s| u32::from_str_radix(s.trim_start_matches("0x"), 16)),
+        ) {
+            (Ok(hash), Ok(amount), Ok(container), Ok(slot)) => act(Action::More(more::Ask::CreateItem { hash, amount, container, slot })),
+            _ => return "trainer: createitem <hex hash> <amount> <hex container id>".to_owned(),
+        },
+        ["addid", i, a, rest @ ..] => match (
+            u64::from_str_radix(i.trim_start_matches("0x"), 16),
+            a.parse::<i64>(),
+            rest.first().map_or(Ok(0), |k| u32::from_str_radix(k.trim_start_matches("0x"), 16)),
+        ) {
+            (Ok(id), Ok(amount), Ok(key)) => act(Action::More(more::Ask::AddToId { id, amount, key })),
+            _ => return "trainer: addid <hex item id> <amount>".to_owned(),
+        },
+        // Money in the pocket (tests): `trainer money 10000`.
+        ["money", a] => match a.parse::<i64>() {
+            Ok(amount) => act(Action::More(more::Ask::AddMoney(amount))),
+            Err(_) => return "trainer: money <amount>".to_owned(),
+        },
+        ["invlisteners"] => act(Action::More(more::Ask::ListListeners)),
+        ["invlist"] => act(Action::More(more::Ask::ListInventory)),
         // Any switch of F8 by its place in `more::Toggle::ALL` (tests): `trainer toggle 8 on`.
         ["toggle", i, how] => match i.parse::<usize>().ok().and_then(|i| more::Toggle::ALL.get(i).copied()) {
             Some(t) => more::set(t, *how == "on"),
@@ -464,6 +494,11 @@ pub fn command(words: &[&str]) -> String {
         ["watchitem", h] => match u32::from_str_radix(h.trim_start_matches("0x"), 16) {
             Ok(h) => return format!("trainer: watchitem {h:#x}: {}", more::watch_items(h)),
             Err(_) => return "trainer: watchitem <hex hash>".to_owned(),
+        },
+        // Each such item's container object (item+0x30), 0x100 bytes as hex (tests: where a record's container id is).
+        ["itemcontainers", h] => match u32::from_str_radix(h.trim_start_matches("0x"), 16) {
+            Ok(h) => return format!("trainer: itemcontainers {h:#x}: {}", more::dump_item_containers(h)),
+            Err(_) => return "trainer: itemcontainers <hex hash>".to_owned(),
         },
         ["additem", h, n] => match (u32::from_str_radix(h.trim_start_matches("0x"), 16), n.parse::<i32>()) {
             (Ok(h), Ok(n)) => act(Action::AddItem(h, n)),

@@ -13,13 +13,15 @@ pictures, before it is called working.
 | Never fall over, breathe under water | Run without error; not yet seen |
 | Bulletproof tyres, car repairs itself, faster car | Run without error; not yet seen |
 | Built-in places: home mailbox, home safe, product stash | Done (top of GO TO PLACE) |
+| Money (PLAYER: any amount typed, - takes; +$1,000,000) | Works: the cash is in the character's pocket at once (seen 2 Dec: 10,000 made, then the mailbox's 140, HUD $10,140); the HUD's figure follows at the game's next change of money (a pickup, a buy) |
 | Explosion ahead, blow up the cars around, pop the heads | The game takes the calls but makes no explosion: the next thing looked into (a real explosion watched to see what the game passes) |
 
 ## Next
 
 1. Explosions working; then explosive punches (the player not hurt) and explosive bullets.
-2. Money, and any item of the game (cocaine and the rest): the mailbox's own inventory transaction, found 2 Dec
-   (records of 0xD8 bytes applied by image+0xCEE0B0); a record built with any item and amount.
+2. Any item of the game (cocaine and the rest): the money cheat's record (image+0xCEE0B0) with another
+   definition hash makes any item (`trainer createitem <hash> <amount> <container>`); still to find: each item's
+   hash and the container it belongs in, and a way to have the HUD refresh at once.
 3. Endless amounts in bags (money and product), several bags.
 4. Endless focus; slow motion on a key.
 5. A save editor in the launcher with a screen for everything (money, items, characters, progress, cars,

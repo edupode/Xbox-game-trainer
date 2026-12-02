@@ -131,11 +131,13 @@ enum T {
     ExplodeCars,
     Explosion,
     PopHeads,
+    /// Money in the pocket: 10,000, or a million.
+    Money(bool),
 }
 
 /// The trainer's sections, in the menu's order.
 const SECTIONS: [(&str, &[T]); 6] = [
-    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Toggle(3), T::Toggle(4), T::Toggle(5), T::Toggle(8), T::Run, T::Heal, T::Wanted, T::AllowWeapons, T::GameHealth]),
+    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Toggle(3), T::Toggle(4), T::Toggle(5), T::Toggle(8), T::Money(false), T::Money(true), T::Run, T::Heal, T::Wanted, T::AllowWeapons, T::GameHealth]),
     ("WEAPONS", &[T::GiveAll, T::Weapon]),
     ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2), T::Toggle(6), T::Toggle(7), T::Toggle(9)]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
@@ -452,6 +454,15 @@ impl Page {
             Row::Trainer(T::ExplodeCars) => self.ask(Ask::ExplodeCars),
             Row::Trainer(T::Explosion) => self.ask(Ask::ExplosionAhead),
             Row::Trainer(T::PopHeads) => self.ask(Ask::PopHeads),
+            Row::Trainer(T::Money(big)) => {
+                // The plain line takes any amount typed (a minus takes money away); 10,000 when none is.
+                let typed = if big { None } else { self.typed.parse::<i64>().ok() };
+                self.typed.clear();
+                self.ask(Ask::AddMoney(typed.unwrap_or(if big { 1_000_000 } else { 10_000 })));
+                if more::ask_available(Ask::AddMoney(0)) {
+                    self.note = " YOURS NOW; THE HUD SHOWS IT AT THE NEXT PICKUP OR BUY".to_owned();
+                }
+            }
             Row::Table(i) => {
                 let mut table = cheats::table();
                 let Some(c) = table.get_mut(i) else { return };
@@ -654,6 +665,15 @@ impl Page {
             T::ExplodeCars => ("BLOW UP THE CARS AROUND", enter(Ask::ExplodeCars)),
             T::Explosion => ("EXPLOSION AHEAD", enter(Ask::ExplosionAhead)),
             T::PopHeads => ("POP THE HEADS AROUND", enter(Ask::PopHeads)),
+            T::Money(true) => ("MONEY +$1,000,000", enter(Ask::AddMoney(0))),
+            T::Money(false) => (
+                "MONEY: TYPE AN AMOUNT (- TAKES)",
+                if more::ask_available(Ask::AddMoney(0)) {
+                    if self.typed.is_empty() { "ENTER: +$10,000".to_owned() } else { format!("ENTER: {}", self.typed) }
+                } else {
+                    off()
+                },
+            ),
             T::Toggle(i) => {
                 let t = Toggle::ALL[usize::from(i)];
                 (t.label(), (if !more::available(t) { "NOT IN THIS VERSION" } else if more::is_on(t) { "< ON >" } else { "< OFF >" }).to_owned())

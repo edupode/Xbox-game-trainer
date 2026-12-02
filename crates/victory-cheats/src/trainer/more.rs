@@ -35,6 +35,11 @@ const ITEMDEF_NAME_LABEL: Site = Site { name: "ITEMDEF_NAME_LABEL", rva: 0x0306_
 const INV_CAN_ADD_WEAPON: Site = Site { name: "INV_CAN_ADD_WEAPON", rva: 0x02EC_72C0, bytes: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x48, 0x8b, 0x6a, 0x20, 0x48, 0x89, 0xce, 0x48, 0x8b, 0x0d, 0xc7, 0x02, 0xcf] };
 const WEAPON_INFO_FIND: Site = Site { name: "WEAPON_INFO_FIND", rva: 0x0008_1790, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x28, 0x85, 0xc9, 0x0f] };
 const INV_ADD_WEAPON: Site = Site { name: "INV_ADD_WEAPON", rva: 0x02EE_4C60, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xec, 0xd8] };
+/// Applies one inventory record (0xD8 bytes) to the inventory's item map: (map = [inventory+0x10], inventory,
+/// &u32 key, record) -> taken. An existing item (found by the record's 16-byte id) has its amount set and the
+/// change announced (image+0xCEE6D0, then the change event at image+0xFC99F0); a missing one is made
+/// (image+0xCEE290); amount 0 removes it. The mailbox's money goes through it (2 Dec 2026).
+const INV_APPLY_RECORD: Site = Site { name: "INV_APPLY_RECORD", rva: 0x00CE_E0B0, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x48, 0x48, 0x8d, 0xb1, 0x90, 0x00, 0x00, 0x00] };
 const INV_FIND_ITEM_BY_DEF: Site = Site { name: "INV_FIND_ITEM_BY_DEF", rva: 0x01AE_EB20, bytes: &[0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xec, 0xd0, 0x00, 0x00, 0x00, 0x48, 0x89, 0xd6] };
 const EQUIP_INVENTORY_WEAPON: Site = Site { name: "EQUIP_INVENTORY_WEAPON", rva: 0x04AA_3160, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x48, 0x48, 0x85, 0xc9] };
 const EQUIP_COMPONENT: Site = Site { name: "EQUIP_COMPONENT", rva: 0x050E_1520, bytes: &[0x89, 0xc8, 0x25, 0x00, 0x00, 0x3e, 0x00, 0x3d, 0x00, 0x00, 0x06, 0x00, 0x75, 0x3a, 0x81, 0xe1] };
@@ -217,7 +222,7 @@ fn fight(who: [u64; 2], target: [u64; 2]) {
 pub(super) const SITES: &[Site] = &[
     GET_ARCHETYPE_FROM_HASH, HAS_MODEL_LOADED, VEHICLE_FROM_ID, VEHICLE_MODEL_HASH_AT, TEXT_GET_STRING, PED_INTO_VEHICLE, PED_COMPONENT_71,
     CVEHICLE_SET_HEADING, VEHICLE_PLACE_ON_GROUND, PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, HEALTH_COMPONENT_CREATE,
-    ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, INV_CAN_ADD_WEAPON, WEAPON_INFO_FIND, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF,
+    ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, INV_CAN_ADD_WEAPON, WEAPON_INFO_FIND, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF, INV_APPLY_RECORD,
     EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST, PED_WEAPON_MGR_COMPONENT, CLOCK_SET_TIME, CLOCK_IS_PAUSED,
     WEATHER_INDEX, WEATHER_TYPES_READ, WEATHER_RESET_FORCED, WEATHER_SET_NOW_PERSIST, WEATHER_CLEAR_PERSIST,
     TIME_SCALE_SET, WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED,
@@ -344,6 +349,18 @@ pub enum Ask {
     ExplosionAhead,
     /// The heads of the people around.
     PopHeads,
+    /// More of an item the player has (by definition hash; the `n`th such item): money is currency_cash.
+    AddAmount { hash: u32, amount: i64, n: u8 },
+    /// A new item of definition `hash`, `amount` of it, in the container whose id ends in `container`.
+    CreateItem { hash: u32, amount: i64, container: u64, slot: u32 },
+    /// More of the inventory item whose id ends in `id`.
+    AddToId { id: u64, amount: i64, key: u32 },
+    /// Every node of the player's inventory in the log (id, container, definition, amount).
+    ListInventory,
+    /// The inventory map's change listeners in the log.
+    ListListeners,
+    /// Money in the player's pocket (the cash a pickup adds to).
+    AddMoney(i64),
 }
 
 impl Ask {
@@ -371,6 +388,9 @@ impl Ask {
             Ask::ExplodeCars => &[EXPLODE_VEHICLE.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::ExplosionAhead => &[ADD_EXPLOSION.site],
             Ask::PopHeads => &[EXPLODE_PED_HEAD.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::AddAmount { .. } | Ask::CreateItem { .. } | Ask::AddToId { .. } => &[super::INVENTORY_GET, INV_APPLY_RECORD],
+            Ask::ListInventory | Ask::ListListeners => &[super::INVENTORY_GET],
+            Ask::AddMoney(_) => &[super::INVENTORY_GET, INV_APPLY_RECORD],
             Ask::LaunchPeople => &[SET_POSITION_SLOT],
             Ask::ClearArea => &[VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED, ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
         }
@@ -901,6 +921,22 @@ pub(super) fn dump_items(hash: u32) -> String {
     out
 }
 
+/// The watch file's `trainer itemcontainers <hash>`: for each item of the player's inventory with that definition,
+/// its container object (item+0x30), 0x100 bytes as hex.
+pub(super) fn dump_item_containers(hash: u32) -> String {
+    let ped = rd_u64(base() + super::LOCAL_PLAYER_PED as usize).unwrap_or(0) as usize;
+    if ped == 0 {
+        return "no player".to_owned();
+    }
+    let mut out = String::new();
+    for item in items_with(inventory(ped), hash) {
+        let Some(c) = rd_u64(item + 0x30).map(|c| c as usize).filter(|&c| plausible(c)) else { continue };
+        let hex: String = rd_bytes(c, 0x100).map_or_else(String::new, |b| b.iter().map(|x| format!("{x:02x}")).collect());
+        out.push_str(&format!(" [{item:#x} -> {c:#x} {hex}]"));
+    }
+    out
+}
+
 /// The watch file's `trainer watchitem <hash>`: the amount (+0x18) of each item of the player's inventory with that
 /// definition watched for writes (up to four), so the log names what the game runs when the amount changes.
 pub(super) fn watch_items(hash: u32) -> String {
@@ -916,6 +952,221 @@ pub(super) fn watch_items(hash: u32) -> String {
     crate::cheatwatch::watch(&places, crate::cheatwatch::On::Write);
     let amounts: Vec<String> = items.iter().take(4).map(|&i| format!("{:#x}={}", i + 0x18, rd_u32(i + 0x18).unwrap_or(0))).collect();
     format!("watching {}", amounts.join(" "))
+}
+
+/// The record the mailbox's pickup gives [`INV_APPLY_RECORD`] for its money (2 Dec 2026), for an item already
+/// held: its id, its container's id, the new amount, the definition, and the same fields as they were.
+fn update_record(item: usize, amount: i64) -> Option<Block<0xE0>> {
+    let container = rd_u64(item + 0x30).map(|c| c as usize).filter(|&c| plausible(c))?;
+    let def = rd_u64(item + 0x38).map(|d| d as usize).filter(|&d| plausible(d))?;
+    let (id0, id1) = (rd_u64(item + 0x20)?, rd_u64(item + 0x28)?);
+    let (c0, c1) = (rd_u64(container + 0x20)?, rd_u64(container + 0x28)?);
+    let (hash, slot) = (rd_u32(def + 0x08)?, rd_u32(item + 0x40)?);
+    let old = rd_u64(item + 0x18)?;
+    let mut r = Block::<0xE0>::new();
+    for (half, qty) in [(0usize, amount as u64), (0x68, old)] {
+        r.put(half, &id0.to_le_bytes());
+        r.put(half + 0x08, &id1.to_le_bytes());
+        r.put(half + 0x10, &c0.to_le_bytes());
+        r.put(half + 0x18, &c1.to_le_bytes());
+        r.put(half + 0x20, &qty.to_le_bytes());
+        r.put(half + 0x28, &0x3A_FFF4_417Fu64.to_le_bytes()); // "none", as the game's own records
+        r.put(half + 0x30, &0xDFAD_CFB3_FFFF_FFFFu64.to_le_bytes()); // the pickup's reason
+        r.put(half + 0x38, &hash.to_le_bytes());
+        r.put(half + 0x3C, &slot.to_le_bytes());
+        r.put(half + 0x40, &0x0200_0001_0000_0000u64.to_le_bytes()); // kept, no state change
+        r.put(half + 0x60, &(def as u64).to_le_bytes());
+    }
+    r.put(0xD0, &0x9_0000_0001u64.to_le_bytes());
+    Some(r)
+}
+
+/// `amount` more of the `n`th item of the player's inventory with definition `hash` (money: currency_cash,
+/// 0x7C407083), through the game's own inventory record, so the change is announced as a pickup's is.
+fn add_amount(ped: usize, hash: u32, amount: i64, n: u8) -> String {
+    let inv = inventory(ped);
+    let Some(map) = rd_u64(inv + 0x10).map(|m| m as usize).filter(|&m| inv != 0 && plausible(m)) else {
+        return "no inventory".to_owned();
+    };
+    let items = items_with(inv, hash);
+    let Some(&item) = items.get(usize::from(n)) else {
+        return format!("item {hash:08X}: {} held, none at {n}", items.len());
+    };
+    apply_amount(map, inv, item, amount, 0)
+}
+
+/// `amount` more of the inventory item whose id ends in `id`.
+fn add_to_id(ped: usize, id: u64, amount: i64, key: u32) -> String {
+    let inv = inventory(ped);
+    let Some(map) = rd_u64(inv + 0x10).map(|m| m as usize).filter(|&m| inv != 0 && plausible(m)) else {
+        return "no inventory".to_owned();
+    };
+    match inventory_nodes(inv).into_iter().find(|&n| rd_u64(n + 0x28) == Some(id)) {
+        Some(item) => apply_amount(map, inv, item, amount, key),
+        None => format!("no item {id:x}"),
+    }
+}
+
+/// One item's amount changed by `amount` through [`INV_APPLY_RECORD`].
+fn apply_amount(map: usize, inv: usize, item: usize, amount: i64, key: u32) -> String {
+    let hash = rd_u64(item + 0x38).and_then(|d| rd_u32(d as usize + 0x08)).unwrap_or(0);
+    let old = rd_u64(item + 0x18).unwrap_or(0) as i64;
+    let new = old.saturating_add(amount).clamp(1, 999_999_999);
+    let Some(mut r) = update_record(item, new) else { return format!("item {hash:08X}: unreadable") };
+    let taken = game!(INV_APPLY_RECORD, fn(usize, usize, *const u32, *mut u8) -> bool)(map, inv, &key, r.ptr());
+    let now = rd_u64(item + 0x18).unwrap_or(0);
+    format!("item {hash:08X} ({item:#x}, inventory {inv:#x} [{:#x}]): {old} -> {new} asked, {} (result {}), now {now}",
+        rd_u64(inv).unwrap_or(0), if taken { "taken" } else { "refused" }, r.0[0x58])
+}
+
+/// Every node of the inventory's item map (items and containers alike: 0x48-byte nodes).
+fn inventory_nodes(inv: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    let Some(c) = rd_u64(inv + 0x10).map(|c| c as usize).filter(|&c| plausible(c)) else { return out };
+    let (Some(n), Some(groups)) = (rd_u32(c + 0x60), rd_u64(c + 0x68)) else { return out };
+    if !(1..=4096).contains(&n) || !plausible(groups as usize) {
+        return out;
+    }
+    for gi in 0..n as usize {
+        let Some(g) = rd_bytes(groups as usize + gi * 400, 400) else { continue };
+        for j in 0..16 {
+            if g[j] < 0x80 {
+                let node = u64_at(&g, 16 + j * 24 + 16) as usize;
+                if plausible(node) {
+                    out.push(node);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The listeners the inventory's item map tells of each change (image+0xFC99F0 calls each one's vtable+0x20):
+/// each listener and its vtable as image offsets, and the vtable's first slots.
+fn list_listeners(ped: usize) -> String {
+    let inv = inventory(ped);
+    let Some(map) = rd_u64(inv + 0x10).map(|m| m as usize).filter(|&m| inv != 0 && plausible(m)) else {
+        return "no inventory".to_owned();
+    };
+    let b = base();
+    let n = rd_u32(map + 0x7C).unwrap_or(0).min(64) as usize;
+    let list = rd_u64(map + 0x80).unwrap_or(0) as usize;
+    let hex = |a: usize, n: usize| rd_bytes(a, n).map_or_else(String::new, |v| v.chunks(8).map(|c| format!("{:x}", u64_at(c, 0))).collect::<Vec<_>>().join(" "));
+    let mut out = format!("map {map:#x} inventory {inv:#x} vtable {:#x} words [{}] listeners {n}:", rd_u64(inv).unwrap_or(0).wrapping_sub(b as u64), hex(inv, 0x200));
+    for i in 0..n {
+        let l = rd_u64(list + 8 * i).unwrap_or(0) as usize;
+        let vt = rd_u64(l).unwrap_or(0) as usize;
+        let slots: Vec<String> = (0..6).map(|k| format!("{:x}", (rd_u64(vt + 8 * k).unwrap_or(0) as usize).wrapping_sub(b))).collect();
+        out.push_str(&format!(" [{l:#x} vt {:x}: {} words {}]", vt.wrapping_sub(b), slots.join(" "), hex(l, 0x200)));
+    }
+    out
+}
+
+/// The watch file's `trainer invlist`: each node as `address id-low container-id-low def-hash amount flags`.
+fn list_inventory(ped: usize) -> String {
+    let inv = inventory(ped);
+    let mut out = format!("inventory {inv:#x}:");
+    for node in inventory_nodes(inv) {
+        let parent = rd_u64(node + 0x30).map(|p| p as usize).filter(|&p| plausible(p));
+        let def = rd_u64(node + 0x38).map(|d| d as usize).filter(|&d| plausible(d));
+        out.push_str(&format!(
+            " [{node:#x} {:x} in {:x} def {:08x} x{} f{:x} s{:08x}]",
+            rd_u64(node + 0x28).unwrap_or(0),
+            parent.and_then(|p| rd_u64(p + 0x28)).unwrap_or(0),
+            def.and_then(|d| rd_u32(d + 0x08)).unwrap_or(0),
+            rd_u64(node + 0x18).unwrap_or(0),
+            rd_u64(node + 0x10).unwrap_or(0),
+            rd_u32(node + 0x40).unwrap_or(0),
+        ));
+    }
+    out
+}
+
+/// Money: the item currency_cash.
+const CASH: u32 = 0x7C40_7083;
+/// The container a pickup puts a character's cash in (its definition; the same in every save, one per character).
+const POCKET: u32 = 0xED7F_9A66;
+/// What pocket cash has at +0x40 (the mailbox's new cash item, 2 Dec 2026).
+const CASH_SLOT: u32 = 0xF824_8DC6;
+
+/// `amount` of cash in the player's pocket: added to the cash there, or a new cash item when there is none.
+/// The inventory has it at once (spending and the next pickup count it, seen 2 Dec 2026: 5000 made, then the
+/// mailbox's 140, and the HUD showed $5,140); the HUD's figure follows at the next change of money the game makes.
+fn add_money(ped: usize, amount: i64) -> String {
+    let inv = inventory(ped);
+    let Some(map) = rd_u64(inv + 0x10).map(|m| m as usize).filter(|&m| inv != 0 && plausible(m)) else {
+        return "money: no inventory".to_owned();
+    };
+    let def_of = |n: usize| rd_u64(n + 0x38).and_then(|d| rd_u32(d as usize + 0x08));
+    let nodes = inventory_nodes(inv);
+    // Each character has a pocket (Jason's, Lucia's); the player's inventory keeps its character's root node at
+    // +0x70 (seen 2 Dec 2026), and the player's pocket is the one under it.
+    let root = rd_u64(inv + 0x70).unwrap_or(0) as usize;
+    let under_root = |mut n: usize| {
+        for _ in 0..8 {
+            match rd_u64(n + 0x30).map(|p| p as usize).filter(|&p| plausible(p)) {
+                Some(p) if p == root => return true,
+                Some(p) => n = p,
+                None => return false,
+            }
+        }
+        false
+    };
+    let Some(&pocket) = nodes.iter().find(|&&n| def_of(n) == Some(POCKET) && under_root(n)) else {
+        return format!("money: no pocket under the character's root {root:#x}");
+    };
+    let pocket_id = rd_u64(pocket + 0x28).unwrap_or(0);
+    let cash = nodes.iter().copied().find(|&n| def_of(n) == Some(CASH) && rd_u64(n + 0x30).and_then(|p| rd_u64(p as usize + 0x28)) == Some(pocket_id));
+    match cash {
+        Some(item) => format!("money: {}", apply_amount(map, inv, item, amount, 0)),
+        None if amount > 0 => format!("money: {}", create_item(ped, CASH, amount, pocket_id, CASH_SLOT)),
+        None => "money: none in the pocket to take".to_owned(),
+    }
+}
+
+/// The ids this trainer gives new items: the game's own are 0x8000000000000000 and a 64-bit number; ours
+/// count from a tag the game's do not start with.
+static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x5643_5452_0000_0000);
+
+/// A new item of definition `hash` (`amount` of it) in the container whose id ends in `container`, made by the
+/// game from a record as a pickup's new item is (the mailbox's second record, 2 Dec 2026): a definition
+/// pointer of 0 lets the game look the definition up by its hash, so any item can be made.
+fn create_item(ped: usize, hash: u32, amount: i64, container: u64, slot: u32) -> String {
+    let inv = inventory(ped);
+    let Some(map) = rd_u64(inv + 0x10).map(|m| m as usize).filter(|&m| inv != 0 && plausible(m)) else {
+        return "no inventory".to_owned();
+    };
+    let nodes = inventory_nodes(inv);
+    let Some(&box_) = nodes.iter().find(|&&n| rd_u64(n + 0x28) == Some(container)) else {
+        return format!("no container {container:x}");
+    };
+    let (c0, c1) = (rd_u64(box_ + 0x20).unwrap_or(0), container);
+    let id1 = loop {
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        if !nodes.iter().any(|&n| rd_u64(n + 0x28) == Some(id)) {
+            break id;
+        }
+    };
+    let mut r = Block::<0xE0>::new();
+    r.put(0x00, &0x8000_0000_0000_0000u64.to_le_bytes());
+    r.put(0x08, &id1.to_le_bytes());
+    r.put(0x10, &c0.to_le_bytes());
+    r.put(0x18, &c1.to_le_bytes());
+    r.put(0x20, &(amount.clamp(1, 999_999_999) as u64).to_le_bytes());
+    r.put(0x28, &0x3A_FFF4_417Fu64.to_le_bytes());
+    r.put(0x30, &0xDFAD_CFB3_FFFF_FFFFu64.to_le_bytes());
+    r.put(0x38, &hash.to_le_bytes());
+    r.put(0x3C, &slot.to_le_bytes());
+    r.put(0x40, &0x0100_0001_5643_5452u64.to_le_bytes());
+    // What it was: nothing (the game's own new-item record).
+    r.put(0x68 + 0x28, &0x3A_FFF4_417Fu64.to_le_bytes());
+    r.put(0x68 + 0x30, &0xFFFF_FFFFu64.to_le_bytes());
+    r.put(0x68 + 0x38, &0xA121_2100_0000_0000u64.to_le_bytes());
+    r.put(0x68 + 0x40, &0x0100_0001_A121_2100u64.to_le_bytes());
+    r.put(0xD0, &0x9_0000_0001u64.to_le_bytes());
+    let key = 0u32;
+    let taken = game!(INV_APPLY_RECORD, fn(usize, usize, *const u32, *mut u8) -> bool)(map, inv, &key, r.ptr());
+    format!("new item {hash:08X} x{amount} in {container:x} as {id1:x}: {} (result {})", if taken { "taken" } else { "refused" }, r.0[0x58])
 }
 
 /// Queues `count` of an item into the inventory, the way a pickup does; whether it was taken.
@@ -1371,6 +1622,12 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             call(ADD_EXPLOSION, &mut [v[0], v[1], 0, fcell(1.0), 1, 0, fcell(1.0)]);
             note(format!("an explosion {d} m ahead"));
         }
+        Ask::AddAmount { hash, amount, n } => note(add_amount(ped, hash, amount, n)),
+        Ask::CreateItem { hash, amount, container, slot } => note(create_item(ped, hash, amount, container, slot)),
+        Ask::AddToId { id, amount, key } => note(add_to_id(ped, id, amount, key)),
+        Ask::ListInventory => note(list_inventory(ped)),
+        Ask::ListListeners => note(list_listeners(ped)),
+        Ask::AddMoney(amount) => note(add_money(ped, amount)),
         Ask::PopHeads => {
             let mut n = 0;
             for p in people_around(ped, 40.0, 20) {
