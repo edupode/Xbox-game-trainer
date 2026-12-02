@@ -460,7 +460,7 @@ impl Page {
                 self.typed.clear();
                 self.ask(Ask::AddMoney(typed.unwrap_or(if big { 1_000_000 } else { 10_000 })));
                 if more::ask_available(Ask::AddMoney(0)) {
-                    self.note = " YOURS NOW; THE HUD SHOWS IT AT THE NEXT PICKUP OR BUY".to_owned();
+                    self.note = " IN YOUR POCKET; THE HUD SHOWS IT AT THE NEXT PICKUP OR LOAD. LOAD THIS SAVE WITH THE TRAINER ON".to_owned();
                 }
             }
             Row::Table(i) => {

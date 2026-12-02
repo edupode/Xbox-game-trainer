@@ -36,6 +36,10 @@ struct Site {
 
 // From VIper's map; the bytes are what each function starts with in 1.0.2.1.
 const CHEAT_PROCESS_PAD_INPUT: Site = Site { name: "CHEAT_PROCESS_PAD_INPUT", rva: 0x01BA_E8B0, bytes: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x30, 0x8b, 0x35, 0x93, 0x56, 0xe0, 0x08, 0xb1, 0x01, 0x83, 0xce, 0x08, 0xe8, 0x49, 0xea, 0x40, 0x03] };
+/// The end of the game's "how much of an item may this container hold" (image+0x2EB6BB0: `mov rax, rdi;
+/// vmovaps xmm6, [rsp+0x50]`, rbx = the item's definition hash): patched so cash has no limit. The game keeps
+/// $20,000 in a pocket and in the home stash early on, and a save loaded back keeps no more (2 Dec 2026).
+const CASH_CAPACITY: Site = Site { name: "CASH_CAPACITY", rva: 0x02EB_6C89, bytes: &[0x48, 0x89, 0xf8, 0xc5, 0xf8, 0x28, 0x74, 0x24, 0x50] };
 const FIND_PLAYER_PED: Site = Site { name: "FIND_PLAYER_PED", rva: 0x004B_0330, bytes: &[0x84, 0xc9, 0x75, 0x08, 0x48, 0x8b, 0x05, 0xfd, 0x6a, 0x6a, 0x0a, 0xc3] };
 const PED_FROM_ID: Site = Site { name: "PED_FROM_ID", rva: 0x0082_65C0, bytes: &[0x48, 0x8b, 0x15, 0x51, 0x03, 0x39, 0x0a, 0x89, 0xc8, 0x25, 0xff, 0xff, 0x01, 0x00, 0x0f, 0xaf, 0x42, 0x08, 0x48, 0x03, 0x02, 0xc3] };
 const PED_SET_DAMAGE_MULTIPLIER: Site = Site { name: "PED_SET_DAMAGE_MULTIPLIER", rva: 0x04BE_3640, bytes: &[0x56, 0x48, 0x83, 0xec, 0x30, 0xc5, 0xf8, 0x29, 0x74, 0x24, 0x20, 0xc5, 0xf8, 0x28, 0xf2, 0x89, 0xd6, 0xe8, 0x5a, 0x9f, 0xff, 0xff, 0x48, 0x85] };
@@ -465,6 +469,11 @@ pub fn command(words: &[&str]) -> String {
             Ok(amount) => act(Action::More(more::Ask::AddMoney(amount))),
             Err(_) => return "trainer: money <amount>".to_owned(),
         },
+        // How much of an item containers may hold, and setting it (tests): `trainer caps 7c407083 [999999999]`.
+        ["caps", h, rest @ ..] => match (u32::from_str_radix(h.trim_start_matches("0x"), 16), rest.first().map(|v| v.parse::<u64>()).transpose()) {
+            (Ok(hash), Ok(set)) => act(Action::More(more::Ask::Capacity { hash, set })),
+            _ => return "trainer: caps <hex hash> [value]".to_owned(),
+        },
         ["invlisteners"] => act(Action::More(more::Ask::ListListeners)),
         ["invlist"] => act(Action::More(more::Ask::ListInventory)),
         // Any switch of F8 by its place in `more::Toggle::ALL` (tests): `trainer toggle 8 on`.
@@ -626,6 +635,14 @@ pub fn install(dir: &Path) {
     }
     let _ = FILE.set(path);
     more::load_places(dir);
+    more::keep_cash_unlimited();
+    if site_matches(base, &CASH_CAPACITY) {
+        // SAFETY: the 9 bytes were just compared (two whole instructions, position independent).
+        match unsafe { no_cash_limit(base + CASH_CAPACITY.rva as usize) } {
+            Ok(()) => tracing::warn!("trainer: cash has no limit in pockets and stashes (image+{:#x})", CASH_CAPACITY.rva),
+            Err(e) => tracing::warn!(e, "trainer: could not lift the cash limit"),
+        }
+    }
     if !hook_ok {
         return;
     }
@@ -695,6 +712,65 @@ fn alloc_near(near: usize, size: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// Cash's capacity (definition hash 0x7C407083 in rbx) raised to 999,999,999 where the game found a smaller one
+/// (0 stays 0: cash not allowed there; above stays, -1 is "no limit"), then the 9 bytes replaced, then back.
+///
+/// # Safety
+/// `site` must be [`CASH_CAPACITY`]'s place, its bytes checked.
+unsafe fn no_cash_limit(site: usize) -> Result<(), &'static str> {
+    let stub = alloc_near(site, 4096).ok_or("no memory within a jump of the function")?;
+    let mut c = vec![
+        0x48, 0x89, 0xF8, // mov rax, rdi
+        0x81, 0xFB, 0x83, 0x70, 0x40, 0x7C, // cmp ebx, 0x7C407083
+        0x75, 0x12, // jne back
+        0x48, 0x85, 0xC0, // test rax, rax
+        0x74, 0x0D, // je back
+        0x48, 0x3D, 0xFF, 0xC9, 0x9A, 0x3B, // cmp rax, 999999999
+        0x73, 0x05, // jae back
+        0xB8, 0xFF, 0xC9, 0x9A, 0x3B, // mov eax, 999999999
+        0xC5, 0xF8, 0x28, 0x74, 0x24, 0x50, // back: vmovaps xmm6, [rsp+0x50]
+        0xE9, // jmp site + 9
+    ];
+    let rel = ((site + 9) as i64 - (stub + c.len() + 4) as i64) as i32;
+    c.extend_from_slice(&rel.to_le_bytes());
+    // SAFETY: fresh executable pages of 4096 bytes, more than the stub.
+    unsafe { std::ptr::copy_nonoverlapping(c.as_ptr(), stub as *mut u8, c.len()) };
+    // SAFETY: the caller's.
+    unsafe { jump_to(site, 9, stub, c.len()) }
+}
+
+/// Writes a jump to `stub` over the `len` bytes at `site` (nops after it), every other thread stopped.
+///
+/// # Safety
+/// `site..site + len` must be whole instructions that `stub` runs in their place.
+unsafe fn jump_to(site: usize, len: usize, stub: usize, stub_len: usize) -> Result<(), &'static str> {
+    use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
+    use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    let rel = (stub as i64 - (site as i64 + 5)) as i32;
+    let mut jump = vec![0xE9];
+    jump.extend_from_slice(&rel.to_le_bytes());
+    jump.resize(len, 0x90);
+    let mut old = 0;
+    // SAFETY: the function's own page, made writable for the jump and set back.
+    unsafe {
+        if VirtualProtect(site as *const _, len, PAGE_EXECUTE_READWRITE, &mut old) == 0 {
+            return Err("the function's page cannot be made writable");
+        }
+    }
+    let written = threads_stopped(site, len, || {
+        // SAFETY: the page is writable; no thread runs these bytes now.
+        unsafe { std::ptr::copy_nonoverlapping(jump.as_ptr(), site as *mut u8, len) };
+    });
+    // SAFETY: as above.
+    unsafe {
+        VirtualProtect(site as *const _, len, old, &mut old);
+        FlushInstructionCache(GetCurrentProcess(), site as *const _, len);
+        FlushInstructionCache(GetCurrentProcess(), stub as *const _, stub_len);
+    }
+    if written { Ok(()) } else { Err("a game thread kept running the bytes") }
 }
 
 /// Replaces the first `len` (5 or more, position independent) bytes at `site` with a jump to a stub that

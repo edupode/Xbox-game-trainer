@@ -361,6 +361,9 @@ pub enum Ask {
     ListListeners,
     /// Money in the player's pocket (the cash a pickup adds to).
     AddMoney(i64),
+    /// How much of an item each container may hold (the definition's table and the inventory's own), in the
+    /// log; with `Some(n)`, each of them set to `n`.
+    Capacity { hash: u32, set: Option<u64> },
 }
 
 impl Ask {
@@ -390,6 +393,7 @@ impl Ask {
             Ask::PopHeads => &[EXPLODE_PED_HEAD.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Ask::AddAmount { .. } | Ask::CreateItem { .. } | Ask::AddToId { .. } => &[super::INVENTORY_GET, INV_APPLY_RECORD],
             Ask::ListInventory | Ask::ListListeners => &[super::INVENTORY_GET],
+            Ask::Capacity { .. } => &[super::INVENTORY_GET],
             Ask::AddMoney(_) => &[super::INVENTORY_GET, INV_APPLY_RECORD],
             Ask::LaunchPeople => &[SET_POSITION_SLOT],
             Ask::ClearArea => &[VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED, ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
@@ -673,6 +677,11 @@ impl<const N: usize> Block<N> {
 fn rd_u8(at: usize) -> Option<u8> {
     let mut b = [0u8; 1];
     cheats::read(at, &mut b).then_some(b[0])
+}
+
+fn rd_u16(at: usize) -> Option<u16> {
+    let mut b = [0u8; 2];
+    cheats::read(at, &mut b).then(|| u16::from_le_bytes(b))
 }
 
 fn rd_bytes(at: usize, n: usize) -> Option<Vec<u8>> {
@@ -1016,7 +1025,7 @@ fn add_to_id(ped: usize, id: u64, amount: i64, key: u32) -> String {
 fn apply_amount(map: usize, inv: usize, item: usize, amount: i64, key: u32) -> String {
     let hash = rd_u64(item + 0x38).and_then(|d| rd_u32(d as usize + 0x08)).unwrap_or(0);
     let old = rd_u64(item + 0x18).unwrap_or(0) as i64;
-    let new = old.saturating_add(amount).clamp(1, 999_999_999);
+    let new = old.saturating_add(amount).clamp(0, 999_999_999);
     let Some(mut r) = update_record(item, new) else { return format!("item {hash:08X}: unreadable") };
     let taken = game!(INV_APPLY_RECORD, fn(usize, usize, *const u32, *mut u8) -> bool)(map, inv, &key, r.ptr());
     let now = rd_u64(item + 0x18).unwrap_or(0);
@@ -1112,9 +1121,18 @@ const POCKET: u32 = 0xED7F_9A66;
 /// What pocket cash has at +0x40 (the mailbox's new cash item, 2 Dec 2026).
 const CASH_SLOT: u32 = 0xF824_8DC6;
 
-/// `amount` of cash in the player's pocket: added to the cash there, or a new cash item when there is none.
-/// The inventory has it at once (spending and the next pickup count it, seen 2 Dec 2026: 5000 made, then the
-/// mailbox's 140, and the HUD showed $5,140); the HUD's figure follows at the next change of money the game makes.
+/// The home stash (the HUD's house line): the container a pickup's spare cash is put away in (def of the
+/// container ...05a6 in the iso-road save, 2 Dec 2026).
+const STASH: u32 = 0xF03A_F3B9;
+/// The most cash a pocket keeps: a save loaded back has $20,000 in a pocket given $1,000,000 (2 Dec 2026), and the
+/// HUD shows the pocket's icon full at $20,000.
+const POCKET_MAX: i64 = 20_000;
+
+/// `amount` of money for the player, in the pocket (spent at once; a save keeps it while cash's limits are lifted,
+/// seen 2 Dec 2026: $320,000 and $982,480 loaded back). Should the limits not be lifted, the pocket is filled up to
+/// [`POCKET_MAX`] and the rest goes in the home stash. A negative amount takes from the pocket first, then from
+/// the stash. The inventory has it at once; the HUD's figures follow at the next change of money the game makes,
+/// or when the save is loaded.
 fn add_money(ped: usize, amount: i64) -> String {
     let inv = inventory(ped);
     let Some(map) = rd_u64(inv + 0x10).map(|m| m as usize).filter(|&m| inv != 0 && plausible(m)) else {
@@ -1139,12 +1157,144 @@ fn add_money(ped: usize, amount: i64) -> String {
         return format!("money: no pocket under the character's root {root:#x}");
     };
     let pocket_id = rd_u64(pocket + 0x28).unwrap_or(0);
-    let cash = nodes.iter().copied().find(|&n| def_of(n) == Some(CASH) && rd_u64(n + 0x30).and_then(|p| rd_u64(p as usize + 0x28)) == Some(pocket_id));
-    match cash {
-        Some(item) => format!("money: {}", apply_amount(map, inv, item, amount, 0)),
-        None if amount > 0 => format!("money: {}", create_item(ped, CASH, amount, pocket_id, CASH_SLOT)),
-        None => "money: none in the pocket to take".to_owned(),
+    let stash_id = nodes.iter().find(|&&n| def_of(n) == Some(STASH)).and_then(|&n| rd_u64(n + 0x28));
+    let cash_in = |box_id: u64| nodes.iter().copied().find(|&n| def_of(n) == Some(CASH) && rd_u64(n + 0x30).and_then(|p| rd_u64(p as usize + 0x28)) == Some(box_id));
+    let held = |box_id: u64| cash_in(box_id).and_then(|n| rd_u64(n + 0x18)).unwrap_or(0) as i64;
+    let put = |box_id: u64, delta: i64| match cash_in(box_id) {
+        Some(item) => apply_amount(map, inv, item, delta, 0),
+        None if delta > 0 => create_item(ped, CASH, delta, box_id, CASH_SLOT),
+        None => "none there".to_owned(),
+    };
+    let in_pocket = held(pocket_id);
+    let (to_pocket, to_stash) = match stash_id {
+        _ if amount >= 0 && CASH_UNLIMITED.load(Ordering::Relaxed) => (amount, 0),
+        None => (amount.max(-in_pocket), 0),
+        Some(_) if amount >= 0 => {
+            let p = amount.min((POCKET_MAX - in_pocket).max(0));
+            (p, amount - p)
+        }
+        Some(_) => {
+            let p = amount.max(-in_pocket);
+            (p, amount - p)
+        }
+    };
+    let mut out = format!("money {amount}:");
+    if to_pocket != 0 {
+        out.push_str(&format!(" pocket {to_pocket:+}: {};", put(pocket_id, to_pocket)));
     }
+    if let (Some(stash), true) = (stash_id, to_stash != 0) {
+        let take = if to_stash < 0 { to_stash.max(-held(stash)) } else { to_stash };
+        out.push_str(&format!(" home stash {take:+}: {};", put(stash, take)));
+    }
+    if stash_id.is_none() && in_pocket + to_pocket > POCKET_MAX && !CASH_UNLIMITED.load(Ordering::Relaxed) {
+        out.push_str(" no home stash found: a save keeps $20,000 of the pocket");
+    }
+    out
+}
+
+/// Where the game keeps how much of an item a container may hold (image+0x2EB6BB0, read 2 Dec 2026): the
+/// inventory's own table first ([inv+0x180], groups of 0x190 by definition hash, count [inv+0x178]; each entry a
+/// list of 32-byte {container id, slot, capacity at +0x18}), then the definition's ([def+0x40], 16-byte
+/// {capacity, slot}, count word [def+0x48]). Cash has 20,000 in both pocket and stash early on: a save loaded
+/// back keeps no more. Each place found as (address of the capacity, its value, what it is).
+fn capacity_places(inv: usize, hash: u32) -> Vec<(usize, u64, String)> {
+    let mut out = Vec::new();
+    if let Some(def) = item_definition(hash) {
+        let list = rd_u64(def + 0x40).unwrap_or(0) as usize;
+        let n = usize::from(rd_u16(def + 0x48).unwrap_or(0)).min(64);
+        for k in 0..n {
+            let at = list + 16 * k;
+            out.push((at, rd_u64(at).unwrap_or(0), format!("definition slot {:08x}", rd_u32(at + 8).unwrap_or(0))));
+        }
+    }
+    let groups = rd_u32(inv + 0x178).unwrap_or(0).min(4096) as usize;
+    let table = rd_u64(inv + 0x180).unwrap_or(0) as usize;
+    for g in 0..groups {
+        let Some(b) = rd_bytes(table + g * 0x190, 0x190) else { continue };
+        for j in 0..16 {
+            if b[j] >= 0x80 {
+                continue;
+            }
+            let e = 16 + j * 24;
+            if u32_at(&b, e) != hash {
+                continue;
+            }
+            let list = u64_at(&b, e + 8) as usize;
+            let n = usize::from(u16::from_le_bytes([b[e + 16], b[e + 17]])).min(64);
+            for k in 0..n {
+                let el = list + 32 * k;
+                out.push((el + 0x18, rd_u64(el + 0x18).unwrap_or(0), format!("container {:x} slot {:08x}", rd_u64(el + 8).unwrap_or(0), rd_u32(el + 0x10).unwrap_or(0))));
+            }
+        }
+    }
+    out
+}
+
+/// The game's record of item definition `hash`, as image+0xB1ED80 finds it (read 2 Dec 2026): a sorted array of
+/// 0x68-byte entries at [[image+0xABB75A0]+0x58] (count word +0x60), the hash first, the record from +8. Read
+/// only, so it works before a save is loaded.
+fn item_definition(hash: u32) -> Option<usize> {
+    let reg = rd_u64(base() + 0x0ABB_75A0).map(|r| r as usize).filter(|&r| plausible(r))?;
+    let arr = rd_u64(reg + 0x58).map(|a| a as usize).filter(|&a| plausible(a))?;
+    let n = usize::from(rd_u16(reg + 0x60)?);
+    let (mut lo, mut hi) = (0usize, n);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let k = rd_u32(arr + mid * 0x68)?;
+        if k < hash {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo < n && rd_u32(arr + lo * 0x68)? == hash).then_some(arr + lo * 0x68 + 8)
+}
+
+/// Cash without the game's limits: a thread raises each capacity in cash's definition (20,000 in a pocket and a
+/// stash early on, 5,000 to 1,500,000 elsewhere) to 999,999,999 as soon as the definition is in memory, before a
+/// save is loaded (a save loaded back keeps no more than the capacity; raised after the load, 20,000 stayed:
+/// 2 Dec 2026), and again whenever the game puts them back.
+/// Whether cash's limits are lifted now ([`keep_cash_unlimited`]): then all the money goes in the pocket.
+static CASH_UNLIMITED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn keep_cash_unlimited() {
+    let _ = std::thread::Builder::new().name("trainer cash limit".into()).spawn(|| {
+        let mut logged = false;
+        loop {
+            if let Some(def) = item_definition(CASH) {
+                let list = rd_u64(def + 0x40).unwrap_or(0) as usize;
+                let n = usize::from(rd_u16(def + 0x48).unwrap_or(0)).min(64);
+                let mut raised = 0;
+                for k in 0..n {
+                    let at = list + 16 * k;
+                    if let Some(v) = rd_u64(at) && v != 0 && v < 999_999_999 {
+                        cheats::write(at, &999_999_999u64.to_le_bytes());
+                        raised += 1;
+                    }
+                }
+                CASH_UNLIMITED.store(n > 0, Ordering::Relaxed);
+                if raised > 0 && !logged {
+                    tracing::warn!(raised, "trainer: cash's limits lifted (its definition)");
+                    logged = true;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(if logged { 500 } else { 2 }));
+        }
+    });
+}
+
+/// The watch file's `trainer caps <hash> [value]`.
+fn capacity(ped: usize, hash: u32, set: Option<u64>) -> String {
+    let inv = inventory(ped);
+    let places = capacity_places(inv, hash);
+    let mut out = format!("capacity of {hash:08x} ({} places):", places.len());
+    for (at, v, what) in places {
+        if let Some(n) = set {
+            cheats::write(at, &n.to_le_bytes());
+        }
+        out.push_str(&format!(" [{what}: {v} -> {}]", rd_u64(at).unwrap_or(0)));
+    }
+    out
 }
 
 /// The ids this trainer gives new items: the game's own are 0x8000000000000000 and a 64-bit number; ours
@@ -1651,6 +1801,7 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
         Ask::ListInventory => note(list_inventory(ped)),
         Ask::ListListeners => note(list_listeners(ped)),
         Ask::AddMoney(amount) => note(add_money(ped, amount)),
+        Ask::Capacity { hash, set } => note(capacity(ped, hash, set)),
         Ask::PopHeads => {
             let mut n = 0;
             for p in people_around(ped, 40.0, 20) {
