@@ -410,6 +410,13 @@ pub fn command(words: &[&str]) -> String {
             }
             _ => return "trainer: watchexec <hex offset> <register>".to_owned(),
         },
+        // Up to four instructions of the image watched as they run, each hit once with its stack (tests):
+        // `trainer watchexecs 2eba930 cee0b0`.
+        ["watchexecs", offs @ ..] if !offs.is_empty() => {
+            let places: Vec<usize> = offs.iter().filter_map(|o| usize::from_str_radix(o.trim_start_matches("0x"), 16).ok()).take(4).map(|o| base() + o).collect();
+            crate::cheatwatch::watch_exec(&places, None);
+            return format!("trainer: watching {} instructions", places.len());
+        }
         // An instruction watched with the 32 words a register points at (a record a call is given), tests:
         // `trainer watchdump 2eba97f r9`.
         ["watchdump", off, reg] => match (usize::from_str_radix(off.trim_start_matches("0x"), 16), crate::cheatwatch::REGISTERS.iter().position(|r| r == reg)) {
@@ -491,6 +498,10 @@ pub fn command(words: &[&str]) -> String {
         },
         // What writes an item's amount (money is currency_cash, 7c407083): each such item's amount (+0x18)
         // under a data breakpoint, up to four; the log names each instruction that changes it.
+        ["watchitemread", h] => match u32::from_str_radix(h.trim_start_matches("0x"), 16) {
+            Ok(h) => return format!("trainer: watchitemread {h:#x}: {}", more::watch_items_on(h, crate::cheatwatch::On::Access)),
+            Err(_) => return "trainer: watchitemread <hex hash>".to_owned(),
+        },
         ["watchitem", h] => match u32::from_str_radix(h.trim_start_matches("0x"), 16) {
             Ok(h) => return format!("trainer: watchitem {h:#x}: {}", more::watch_items(h)),
             Err(_) => return "trainer: watchitem <hex hash>".to_owned(),

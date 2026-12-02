@@ -940,6 +940,11 @@ pub(super) fn dump_item_containers(hash: u32) -> String {
 /// The watch file's `trainer watchitem <hash>`: the amount (+0x18) of each item of the player's inventory with that
 /// definition watched for writes (up to four), so the log names what the game runs when the amount changes.
 pub(super) fn watch_items(hash: u32) -> String {
+    watch_items_on(hash, crate::cheatwatch::On::Write)
+}
+
+/// As [`watch_items`], reads too (`trainer watchitemread <hash>`: what reads the money when the HUD refreshes).
+pub(super) fn watch_items_on(hash: u32, on: crate::cheatwatch::On) -> String {
     let ped = rd_u64(base() + super::LOCAL_PLAYER_PED as usize).unwrap_or(0) as usize;
     if ped == 0 {
         return "no player".to_owned();
@@ -949,7 +954,7 @@ pub(super) fn watch_items(hash: u32) -> String {
     if places.is_empty() {
         return "no such item".to_owned();
     }
-    crate::cheatwatch::watch(&places, crate::cheatwatch::On::Write);
+    crate::cheatwatch::watch(&places, on);
     let amounts: Vec<String> = items.iter().take(4).map(|&i| format!("{:#x}={}", i + 0x18, rd_u32(i + 0x18).unwrap_or(0))).collect();
     format!("watching {}", amounts.join(" "))
 }
@@ -1058,6 +1063,24 @@ fn list_listeners(ped: usize) -> String {
         let vt = rd_u64(l).unwrap_or(0) as usize;
         let slots: Vec<String> = (0..6).map(|k| format!("{:x}", (rd_u64(vt + 8 * k).unwrap_or(0) as usize).wrapping_sub(b))).collect();
         out.push_str(&format!(" [{l:#x} vt {:x}: {} words {}]", vt.wrapping_sub(b), slots.join(" "), hex(l, 0x200)));
+        // Who it tells of a finished transaction (image+0xBFE010): [+0xE8] (count +0xE4) and the pairs at
+        // [+0x20] (count +0x1C, 16 bytes: object, on), each through its vtable+0x40.
+        let mut subs = Vec::new();
+        let ne = rd_u32(l + 0xE4).unwrap_or(0).min(32) as usize;
+        for k in 0..ne {
+            subs.push(rd_u64(l + 0xE8 + 8 * k).unwrap_or(0) as usize);
+        }
+        let np = rd_u32(l + 0x1C).unwrap_or(0).min(64) as usize;
+        let pairs = rd_u64(l + 0x20).unwrap_or(0) as usize;
+        for k in 0..np {
+            subs.push(rd_u64(pairs + 16 * k).unwrap_or(0) as usize);
+        }
+        for o in subs {
+            let ov = rd_u64(o).unwrap_or(0) as usize;
+            let at = |k: usize| (rd_u64(ov + k).unwrap_or(0) as usize).wrapping_sub(b);
+            out.push_str(&format!(" <sub {o:#x} vt {:x} +40 {:x} +78 {:x} +8 {:x}>", ov.wrapping_sub(b), at(0x40), at(0x78), at(0x8)));
+        }
+        out.push_str(&format!(" (subs {ne}+{np})"));
     }
     out
 }

@@ -59,7 +59,7 @@ pub struct Hit {
     /// holds a pointer to them first).
     pub args: [u64; WORDS],
     /// The first 48 words of the stack.
-    pub stack: [u64; 48],
+    pub stack: [u64; 160],
     pub logged: bool,
 }
 
@@ -215,7 +215,7 @@ unsafe extern "system" fn on_step(info: *mut EXCEPTION_POINTERS) -> i32 {
         } else if let Some(free) = book.hits.iter_mut().find(|h| h.is_none()) {
             let c = &*context;
             let regs = [c.Rax, c.Rcx, c.Rdx, c.Rbx, c.Rsp, c.Rbp, c.Rsi, c.Rdi, c.R8, c.R9, c.R10, c.R11, c.R12, c.R13, c.R14, c.R15];
-            let mut stack = [0u64; 48];
+            let mut stack = [0u64; 160];
             for (i, s) in stack.iter_mut().enumerate() {
                 *s = read_u64(c.Rsp + 8 * i as u64).unwrap_or(0);
             }
