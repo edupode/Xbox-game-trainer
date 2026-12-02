@@ -37,15 +37,21 @@ It works with every VIctory build, without changing any of the build's files:
 
 | Section | Cheats |
 |---|---|
-| **Player** | Invincible · infinite ammo · infinite stamina · never wanted · run speed up to 2x · heal now · wanted level 0-6 · noclip (fly through walls) |
+| **Money** | **Any amount in your pocket** (type it, or +$1,000,000), kept in your saves · a minus takes money away |
+| **Player** | Invincible · infinite ammo · infinite stamina · never wanted · run speed up to 2x · heal now · wanted level 0-6 · noclip (fly through walls) · never fall over · invisible · breathe under water · super jump |
 | **Weapons** | Give all weapons · any weapon by name (93) |
-| **Vehicles** | Spawn any vehicle by name (327) · the game's 8 cheat cars · repair · flip upright · boost · no damage |
-| **Teleport** | To the map waypoint · 10 m ahead · save places and go back to them |
+| **Vehicles** | Spawn any vehicle by name (327) · the game's 8 cheat cars · repair · flip upright · boost · no damage · bulletproof tyres · car repairs itself · faster car |
+| **Teleport** | To the map waypoint · 10 m ahead · save places and go back to them · home mailbox, home safe and a product stash for every player |
 | **World** | Time of day · freeze time · any weather · slow motion · **people and traffic density** (fewer = more FPS) |
-| **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area |
+| **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area · bodyguards · blow up the cars around · explosion ahead · pop the heads around |
 | **Memory** | Search the game's memory for a value, keep it, set it, freeze it · named values from `cheats.txt` |
 
 Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **letters** jump in lists, **Page Up/Down** ten at a time, **Esc** or **F8** close.
+
+### About the money
+
+- The money goes in your pocket at once and you can spend it; the HUD shows the new figure at your next pickup or the next load.
+- The game normally cuts the pocket to **$20,000** when a save loads. The trainer lifts that limit when the game starts, so **keep the trainer on when you load a save with more**: loaded without it, the pocket goes back to $20,000.
 
 ## Game logs
 

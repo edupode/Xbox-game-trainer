@@ -37,15 +37,21 @@ Funciona com todas as builds VIctory, sem mudar nenhum ficheiro da build:
 
 | Secção | Cheats |
 |---|---|
-| **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes) |
+| **Dinheiro** | **Qualquer quantia no bolso** (escreve-a, ou +$1.000.000), fica nos saves · com menos tira dinheiro |
+| **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes) · nunca cair · invisível · respirar debaixo de água · super salto |
 | **Armas** | Todas as armas · qualquer arma pelo nome (93) |
-| **Veículos** | Qualquer veículo pelo nome (327) · os 8 carros dos cheats do jogo · reparar · endireitar · impulso · sem danos |
-| **Teleporte** | Para o ponto marcado no mapa · 10 m em frente · gravar sítios e voltar a eles |
+| **Veículos** | Qualquer veículo pelo nome (327) · os 8 carros dos cheats do jogo · reparar · endireitar · impulso · sem danos · pneus à prova de bala · carro repara-se sozinho · carro mais rápido |
+| **Teleporte** | Para o ponto marcado no mapa · 10 m em frente · gravar sítios e voltar a eles · caixa do correio e cofre de casa e um esconderijo de produto para cada jogador |
 | **Mundo** | Hora do dia · parar o tempo · qualquer tempo (meteorologia) · câmara lenta · **densidade de pessoas e trânsito** (menos = mais FPS) |
-| **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona |
+| **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona · guarda-costas · rebentar os carros à volta · explosão à frente · rebentar as cabeças à volta |
 | **Memória** | Procurar um valor na memória do jogo, guardá-lo, mudá-lo, congelá-lo · valores com nome do `cheats.txt` |
 
 Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valor, **letras** saltam nas listas, **Page Up/Down** de dez em dez, **Esc** ou **F8** fecha.
+
+### Sobre o dinheiro
+
+- O dinheiro vai logo para o bolso e podes gastá-lo; o HUD mostra o novo valor na próxima apanha ou no próximo load.
+- O jogo corta o bolso a **$20.000** quando carrega um save. O trainer tira esse limite quando o jogo arranca, por isso **tem o trainer ligado quando carregares um save com mais**: sem ele, o bolso volta a $20.000.
 
 ## Logs do jogo
 
