@@ -401,6 +401,31 @@ pub fn command(words: &[&str]) -> String {
         ["boost"] => act(Action::More(more::Ask::Boost)),
         ["arm"] => act(Action::More(more::Ask::ArmEveryone)),
         ["riot"] => act(Action::More(more::Ask::Riot)),
+        // An instruction of the title's image watched as it runs (tests): `trainer watchexec cee38c rbx` logs each
+        // different value of that register with all the others and the stack.
+        ["watchexec", off, reg] => match (usize::from_str_radix(off.trim_start_matches("0x"), 16), crate::cheatwatch::REGISTERS.iter().position(|r| r == reg)) {
+            (Ok(off), Some(key)) => {
+                crate::cheatwatch::watch_exec(&[base() + off], Some(key));
+                return format!("trainer: watching image+{off:#x} by {reg}");
+            }
+            _ => return "trainer: watchexec <hex offset> <register>".to_owned(),
+        },
+        ["bodyguards"] => act(Action::More(more::Ask::Bodyguards)),
+        ["explodecars"] => act(Action::More(more::Ask::ExplodeCars)),
+        ["explosion"] => act(Action::More(more::Ask::ExplosionAhead)),
+        ["explosion", d] => match d.parse::<f32>() {
+            Ok(d) if (1.0..=100.0).contains(&d) => {
+                more::set_explosion_distance(d);
+                act(Action::More(more::Ask::ExplosionAhead))
+            }
+            _ => return "trainer: explosion [metres 1-100]".to_owned(),
+        },
+        ["popheads"] => act(Action::More(more::Ask::PopHeads)),
+        // Any switch of F8 by its place in `more::Toggle::ALL` (tests): `trainer toggle 8 on`.
+        ["toggle", i, how] => match i.parse::<usize>().ok().and_then(|i| more::Toggle::ALL.get(i).copied()) {
+            Some(t) => more::set(t, *how == "on"),
+            None => return "trainer: toggle <0..> on|off".to_owned(),
+        },
         ["attackme"] => act(Action::More(more::Ask::EveryoneAttacksYou)),
         ["launch", "cars"] => act(Action::More(more::Ask::LaunchCars)),
         ["launch", "people"] => act(Action::More(more::Ask::LaunchPeople)),

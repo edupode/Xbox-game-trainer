@@ -443,6 +443,12 @@ static TOGGLES: [AtomicBool; 10] = [const { AtomicBool::new(false) }; 10];
 static APPLIED: AtomicU32 = AtomicU32::new(0);
 /// Whether the player was jumping at the last frame (`Toggle::SuperJump`).
 static JUMPING: AtomicBool = AtomicBool::new(false);
+/// How far ahead `Ask::ExplosionAhead` goes off, as `f32` bits (12 m).
+static EXPLOSION_AHEAD: AtomicU32 = AtomicU32::new(0x4140_0000);
+
+pub fn set_explosion_distance(metres: f32) {
+    EXPLOSION_AHEAD.store(metres.to_bits(), Ordering::Relaxed);
+}
 /// The slow-motion step ([`SLOW_SCALES`]).
 static SLOW: AtomicU32 = AtomicU32::new(0);
 /// The clock's hour as last seen, `u32::MAX` while unknown.
@@ -1348,7 +1354,7 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             let Some(c) = position(ped) else { return };
             let mine = ped_vehicle(ped).unwrap_or(0);
             let mut n = 0;
-            for v in live(VEHICLE_POOL).into_iter().filter(|&v| v != mine && near(v, c, 50.0)).take(12) {
+            for v in live(VEHICLE_POOL).into_iter().filter(|&v| v != mine && near(v, c, 30.0)).take(12) {
                 if let Some(h) = handle(v) {
                     call(EXPLODE_VEHICLE, &mut [h[0], h[1], 1, 0, 0, 0]);
                     n += 1;
@@ -1359,10 +1365,11 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
         Ask::ExplosionAhead => {
             let ent = ped_vehicle(ped).unwrap_or(ped);
             let (Some(p), Some(f)) = (position(ent), forward(ent)) else { return };
-            let v = vcells([p[0] + f[0] * 12.0, p[1] + f[1] * 12.0, p[2]]);
+            let d = f32::from_bits(EXPLOSION_AHEAD.load(Ordering::Relaxed));
+            let v = vcells([p[0] + f[0] * d, p[1] + f[1] * d, p[2]]);
             // A grenade's kind (0), full damage, heard, seen, the camera shaken.
             call(ADD_EXPLOSION, &mut [v[0], v[1], 0, fcell(1.0), 1, 0, fcell(1.0)]);
-            note("an explosion 12 m ahead".to_owned());
+            note(format!("an explosion {d} m ahead"));
         }
         Ask::PopHeads => {
             let mut n = 0;
@@ -1592,7 +1599,7 @@ fn super_jump(ped: usize) {
     let jumping = call_ret(IS_PED_JUMPING, &mut [h[0], h[1]], 1)[0] & 0xFF != 0;
     if jumping && !JUMPING.swap(true, Ordering::Relaxed) {
         let f = forward(ped).unwrap_or([0.0; 3]);
-        let v = vcells([f[0] * 6.0, f[1] * 6.0, 14.0]);
+        let v = vcells([f[0] * 5.0, f[1] * 5.0, 13.0]);
         call(SET_ENTITY_VELOCITY, &mut [h[0], h[1], v[0], v[1]]);
     } else if !jumping {
         JUMPING.store(false, Ordering::Relaxed);
