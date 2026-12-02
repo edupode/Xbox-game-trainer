@@ -410,6 +410,15 @@ pub fn command(words: &[&str]) -> String {
             }
             _ => return "trainer: watchexec <hex offset> <register>".to_owned(),
         },
+        // An instruction watched with the 32 words a register points at (a record a call is given), tests:
+        // `trainer watchdump 2eba97f r9`.
+        ["watchdump", off, reg] => match (usize::from_str_radix(off.trim_start_matches("0x"), 16), crate::cheatwatch::REGISTERS.iter().position(|r| r == reg)) {
+            (Ok(off), Some(r)) => {
+                crate::cheatwatch::watch_dump(base() + off, r);
+                return format!("trainer: watching image+{off:#x} with the words at {reg}");
+            }
+            _ => return "trainer: watchdump <hex offset> <register>".to_owned(),
+        },
         ["bodyguards"] => act(Action::More(more::Ask::Bodyguards)),
         ["explodecars"] => act(Action::More(more::Ask::ExplodeCars)),
         ["explosion"] => act(Action::More(more::Ask::ExplosionAhead)),

@@ -57,13 +57,17 @@ pub struct Hit {
     pub key: u64,
     /// For an instruction watch: the eight words `[rcx]` names (a native call's arguments: its context
     /// holds a pointer to them first).
-    pub args: [u64; 8],
+    pub args: [u64; WORDS],
     /// The first 48 words of the stack.
     pub stack: [u64; 48],
     pub logged: bool,
 }
 
 const HITS: usize = 1024;
+/// The words an instruction watch notes (32: a whole 0xD8-byte record, for `watch_dump`).
+pub const WORDS: usize = 32;
+/// `ARG_OFF` for "the words at the register itself" (`watch_dump`), not at the pointer it holds.
+const AT_REGISTER: u64 = u64::MAX;
 
 struct Book {
     hits: [Option<Hit>; HITS],
@@ -166,9 +170,11 @@ unsafe extern "system" fn on_step(info: *mut EXCEPTION_POINTERS) -> i32 {
     let rip = context.Rip;
     let key = reg(context, KEY_REG.load(Ordering::Relaxed));
     let exec = EXEC.load(Ordering::Relaxed);
-    let mut args = [0u64; 8];
-    let base = reg(context, ARG_REG.load(Ordering::Relaxed)).wrapping_add(ARG_OFF.load(Ordering::Relaxed));
-    if exec && let Some(p) = read_u64(base) {
+    let mut args = [0u64; WORDS];
+    let off = ARG_OFF.load(Ordering::Relaxed);
+    let base = reg(context, ARG_REG.load(Ordering::Relaxed)).wrapping_add(if off == AT_REGISTER { 0 } else { off });
+    let start = if off == AT_REGISTER { Some(base) } else { read_u64(base) };
+    if exec && let Some(p) = start {
         for (i, a) in args.iter_mut().enumerate() {
             *a = read_u64(p + 8 * i as u64).unwrap_or(0);
         }
@@ -192,7 +198,7 @@ unsafe extern "system" fn on_step(info: *mut EXCEPTION_POINTERS) -> i32 {
     }
     // After a call (`[rsp + off]` read, off != 0): each value a native returns is a hit of its own, to see which
     // native's answer changed when the game did (health after eating).
-    let by_value = exec && ARG_OFF.load(Ordering::Relaxed) != 0;
+    let by_value = exec && !matches!(ARG_OFF.load(Ordering::Relaxed), 0 | AT_REGISTER);
     // Never wait in a handler: a thread already noting a hit wins, this one is counted as lost.
     if BUSY.swap(true, Ordering::Acquire) {
         return EXCEPTION_CONTINUE_EXECUTION;
@@ -222,7 +228,14 @@ unsafe extern "system" fn on_step(info: *mut EXCEPTION_POINTERS) -> i32 {
                 at_regs: regs.map(|r| if r > 0x10000 { read_u64(r) } else { None }),
                 value: read_u64(place).unwrap_or(0),
                 key,
-                args: if by_value { [args[0], args[0], 0, args[3], args[4], args[5], args[6], args[7]] } else { args },
+                args: if by_value {
+                    let mut a = args;
+                    a[1] = args[0];
+                    a[2] = 0;
+                    a
+                } else {
+                    args
+                },
                 stack,
                 logged: false,
             });
@@ -349,6 +362,12 @@ pub fn watch_exec_for(places: &[usize], key: Option<usize>, value: Option<i64>) 
     watch_exec_at(places, key, value, 1, 0);
 }
 
+/// An instruction watched as it runs, keyed by register `reg`, noting the 32 words that register points at (a
+/// record a call is given): the watch file's `trainer watchdump <offset> <register>`.
+pub fn watch_dump(place: usize, reg: usize) {
+    watch_exec_at(&[place], Some(reg), None, reg, AT_REGISTER);
+}
+
 /// As [`watch_exec_for`], the eight words read at `[register arg_reg + arg_off]`.
 pub fn watch_exec_at(places: &[usize], key: Option<usize>, value: Option<i64>, arg_reg: usize, arg_off: u64) {
     ARG_REG.store(arg_reg.min(16), Ordering::Relaxed);
@@ -457,7 +476,7 @@ pub fn stop() {
     }
     DR7.store(0, Ordering::Relaxed);
     let generation = GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
-    let by_value = EXEC.load(Ordering::Relaxed) && ARG_OFF.load(Ordering::Relaxed) != 0;
+    let by_value = EXEC.load(Ordering::Relaxed) && !matches!(ARG_OFF.load(Ordering::Relaxed), 0 | AT_REGISTER);
     let _ = std::thread::Builder::new().name("cheats debug watch off".into()).spawn(move || {
         set_threads(generation);
         tracing::warn!("cheats watch: stopped");
