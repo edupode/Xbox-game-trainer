@@ -425,6 +425,12 @@ pub fn command(words: &[&str]) -> String {
             Ok(h) => return format!("trainer: items {h:#x}: {}", more::dump_items(h)),
             Err(_) => return "trainer: items <hex hash>".to_owned(),
         },
+        // What writes an item's amount (money is currency_cash, 7c407083): each such item's amount (+0x18)
+        // under a data breakpoint, up to four; the log names each instruction that changes it.
+        ["watchitem", h] => match u32::from_str_radix(h.trim_start_matches("0x"), 16) {
+            Ok(h) => return format!("trainer: watchitem {h:#x}: {}", more::watch_items(h)),
+            Err(_) => return "trainer: watchitem <hex hash>".to_owned(),
+        },
         ["additem", h, n] => match (u32::from_str_radix(h.trim_start_matches("0x"), 16), n.parse::<i32>()) {
             (Ok(h), Ok(n)) => act(Action::AddItem(h, n)),
             _ => return "trainer: additem <hex hash> <count>".to_owned(),

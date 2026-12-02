@@ -98,10 +98,27 @@ const SCENARIO_PED_DENSITY: Native = native("SET_SCENARIO_PED_DENSITY_MULTIPLIER
 const VEHICLE_DENSITY: Native = native("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_2990, 0x03D8_4ECC_9F9C_8B14);
 const RANDOM_VEHICLE_DENSITY: Native = native("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_0FD0, 0x6F1E_15F3_E06E_2BBB);
 const PARKED_VEHICLE_DENSITY: Native = native("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_08C0, 0xC729_E2B5_0120_5689);
+// The new cheats' natives. An entity is a 16-byte script handle (two cells) and a vector is two cells (x, y, z, 0
+// as floats) in this game's natives, which is why each takes one or two cells more than its GTA V namesake.
+const SET_PED_CAN_RAGDOLL: Native = native("SET_PED_CAN_RAGDOLL", 0x04BD_83B0, 0xA95A_B1D5_4ED7_C88F);
+const SET_ENTITY_VISIBLE: Native = native("SET_ENTITY_VISIBLE", 0x03C1_4F80, 0x37B2_7ED0_E86B_4B03);
+const SET_VEHICLE_TYRES_CAN_BURST: Native = native("SET_VEHICLE_TYRES_CAN_BURST", 0x04A9_4D40, 0xCAEF_901A_142F_5B16);
+const SET_VEHICLE_FIXED: Native = native("SET_VEHICLE_FIXED", 0x04A9_3300, 0x562E_51A9_867E_ED7D);
+const ADD_EXPLOSION: Native = native("ADD_EXPLOSION", 0x03C0_4930, 0x6256_DACF_8290_A709);
+const EXPLODE_VEHICLE: Native = native("EXPLODE_VEHICLE", 0x04A8_1600, 0x13A8_9628_8A23_1261);
+const EXPLODE_PED_HEAD: Native = native("EXPLODE_PED_HEAD", 0x04BC_F150, 0x5C72_F0C5_D2FA_312C);
+const SET_PED_MAX_TIME_UNDERWATER: Native = native("SET_PED_MAX_TIME_UNDERWATER", 0x04BD_9A50, 0xD726_1ADD_945B_D73A);
+const MODIFY_VEHICLE_TOP_SPEED: Native = native("MODIFY_VEHICLE_TOP_SPEED", 0x04A8_BE20, 0x8B35_3295_CA52_6C73);
+const SET_PED_AS_GROUP_MEMBER: Native = native("SET_PED_AS_GROUP_MEMBER", 0x04BD_7B80, 0x9A24_CE4A_60CB_7F01);
+const GET_PED_GROUP_INDEX: Native = native("GET_PED_GROUP_INDEX", 0x04BC_C890, 0x4B18_598A_0E9D_1ECC);
+const IS_PED_JUMPING: Native = native("IS_PED_JUMPING", 0x04BD_0EA0, 0xFF5F_4068_3125_43A6);
+const SET_ENTITY_VELOCITY: Native = native("SET_ENTITY_VELOCITY", 0x03C1_4F10, 0x9169_2E90_E366_4484);
 const DENSITY: [Native; 5] = [AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY];
-const NATIVES: [Native; 11] = [
+const NATIVES: [Native; 24] = [
     REQUEST_MODEL, TASK_COMBAT_PED, GIVE_WEAPON_COLLECTION_TO_PED, SET_PED_COMBAT_ATTRIBUTES, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, SET_PED_KEEP_TASK,
     AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY,
+    SET_PED_CAN_RAGDOLL, SET_ENTITY_VISIBLE, SET_VEHICLE_TYRES_CAN_BURST, SET_VEHICLE_FIXED, ADD_EXPLOSION, EXPLODE_VEHICLE, EXPLODE_PED_HEAD,
+    SET_PED_MAX_TIME_UNDERWATER, MODIFY_VEHICLE_TOP_SPEED, SET_PED_AS_GROUP_MEMBER, GET_PED_GROUP_INDEX, IS_PED_JUMPING, SET_ENTITY_VELOCITY,
 ];
 /// The type constant `_GIVE_WEAPON_COLLECTION_TO_PED` takes last (the scripts' own form).
 const COLLECTION_TYPE: u64 = 0x0665_32DD;
@@ -147,6 +164,26 @@ fn call(n: Native, args: &mut [u64]) {
     // SAFETY: the handler's start and hash were checked at install; the context is what the VM passes.
     let f: extern "C" fn(*mut CallContext) = unsafe { std::mem::transmute(base() + n.site.rva as usize) };
     f(&mut ctx);
+}
+
+/// Calls a native and returns its first result cells.
+fn call_ret(n: Native, args: &mut [u64], result_cells: u32) -> [u64; 4] {
+    let mut results = [0u64; 4];
+    let mut ctx = CallContext { args: args.as_mut_ptr(), results: results.as_mut_ptr(), arg_cells: args.len() as u32, result_cells, rest: [0; 16] };
+    // SAFETY: as in `call`.
+    let f: extern "C" fn(*mut CallContext) = unsafe { std::mem::transmute(base() + n.site.rva as usize) };
+    f(&mut ctx);
+    results
+}
+
+/// A float in a cell.
+fn fcell(v: f32) -> u64 {
+    u64::from(v.to_bits())
+}
+
+/// A vector in two cells (x, y; z, 0).
+fn vcells(v: [f32; 3]) -> [u64; 2] {
+    [u64::from(v[0].to_bits()) | u64::from(v[1].to_bits()) << 32, u64::from(v[2].to_bits())]
 }
 
 /// The 16-byte script handle of an entity (two cells).
@@ -299,6 +336,14 @@ pub enum Ask {
     LaunchCars,
     /// The people around thrown into the air.
     LaunchPeople,
+    /// The three people nearest join the player's group, armed.
+    Bodyguards,
+    /// The vehicles around blown up (not the player's).
+    ExplodeCars,
+    /// An explosion 12 metres ahead.
+    ExplosionAhead,
+    /// The heads of the people around.
+    PopHeads,
 }
 
 impl Ask {
@@ -322,6 +367,10 @@ impl Ask {
                 super::ENTITY_TO_SCRIPT_HANDLE,
             ],
             Ask::LaunchCars => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::Bodyguards => &[GET_PED_GROUP_INDEX.site, SET_PED_AS_GROUP_MEMBER.site, GIVE_WEAPON_COLLECTION_TO_PED.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::ExplodeCars => &[EXPLODE_VEHICLE.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::ExplosionAhead => &[ADD_EXPLOSION.site],
+            Ask::PopHeads => &[EXPLODE_PED_HEAD.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Ask::LaunchPeople => &[SET_POSITION_SLOT],
             Ask::ClearArea => &[VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED, ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
         }
@@ -335,16 +384,41 @@ pub enum Toggle {
     Noclip,
     FreezeClock,
     CarNoDamage,
+    NoRagdoll,
+    Invisible,
+    InfiniteBreath,
+    TyresProof,
+    AutoRepair,
+    SuperJump,
+    FastCar,
 }
 
 impl Toggle {
-    pub const ALL: [Toggle; 3] = [Toggle::Noclip, Toggle::FreezeClock, Toggle::CarNoDamage];
+    pub const ALL: [Toggle; 10] = [
+        Toggle::Noclip,
+        Toggle::FreezeClock,
+        Toggle::CarNoDamage,
+        Toggle::NoRagdoll,
+        Toggle::Invisible,
+        Toggle::InfiniteBreath,
+        Toggle::TyresProof,
+        Toggle::AutoRepair,
+        Toggle::SuperJump,
+        Toggle::FastCar,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Toggle::Noclip => "NOCLIP (FLY: WASD SPACE CTRL)",
             Toggle::FreezeClock => "FREEZE TIME",
             Toggle::CarNoDamage => "VEHICLE TAKES NO DAMAGE",
+            Toggle::NoRagdoll => "NEVER FALL OVER",
+            Toggle::Invisible => "INVISIBLE",
+            Toggle::InfiniteBreath => "BREATHE UNDER WATER",
+            Toggle::TyresProof => "BULLETPROOF TYRES",
+            Toggle::AutoRepair => "CAR REPAIRS ITSELF",
+            Toggle::SuperJump => "SUPER JUMP",
+            Toggle::FastCar => "FASTER CAR",
         }
     }
 
@@ -353,11 +427,22 @@ impl Toggle {
             Toggle::Noclip => &[SET_POSITION_SLOT, GROUND_Z, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Toggle::FreezeClock => &[CLOCK_IS_PAUSED],
             Toggle::CarNoDamage => &[HEALTH_COMPONENT_CREATE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Toggle::NoRagdoll => &[SET_PED_CAN_RAGDOLL.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::Invisible => &[SET_ENTITY_VISIBLE.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::InfiniteBreath => &[SET_PED_MAX_TIME_UNDERWATER.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::TyresProof => &[SET_VEHICLE_TYRES_CAN_BURST.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Toggle::AutoRepair => &[SET_VEHICLE_FIXED.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Toggle::SuperJump => &[IS_PED_JUMPING.site, SET_ENTITY_VELOCITY.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::FastCar => &[MODIFY_VEHICLE_TOP_SPEED.site, super::ENTITY_TO_SCRIPT_HANDLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
         }
     }
 }
 
-static TOGGLES: [AtomicBool; 3] = [const { AtomicBool::new(false) }; 3];
+static TOGGLES: [AtomicBool; 10] = [const { AtomicBool::new(false) }; 10];
+/// The new switches as last applied (a bit per `Toggle`), so turning one off is applied once.
+static APPLIED: AtomicU32 = AtomicU32::new(0);
+/// Whether the player was jumping at the last frame (`Toggle::SuperJump`).
+static JUMPING: AtomicBool = AtomicBool::new(false);
 /// The slow-motion step ([`SLOW_SCALES`]).
 static SLOW: AtomicU32 = AtomicU32::new(0);
 /// The clock's hour as last seen, `u32::MAX` while unknown.
@@ -810,6 +895,23 @@ pub(super) fn dump_items(hash: u32) -> String {
     out
 }
 
+/// The watch file's `trainer watchitem <hash>`: the amount (+0x18) of each item of the player's inventory with that
+/// definition watched for writes (up to four), so the log names what the game runs when the amount changes.
+pub(super) fn watch_items(hash: u32) -> String {
+    let ped = rd_u64(base() + super::LOCAL_PLAYER_PED as usize).unwrap_or(0) as usize;
+    if ped == 0 {
+        return "no player".to_owned();
+    }
+    let items = items_with(inventory(ped), hash);
+    let places: Vec<(usize, usize)> = items.iter().take(4).map(|&i| (i + 0x18, 4)).collect();
+    if places.is_empty() {
+        return "no such item".to_owned();
+    }
+    crate::cheatwatch::watch(&places, crate::cheatwatch::On::Write);
+    let amounts: Vec<String> = items.iter().take(4).map(|&i| format!("{:#x}={}", i + 0x18, rd_u32(i + 0x18).unwrap_or(0))).collect();
+    format!("watching {}", amounts.join(" "))
+}
+
 /// Queues `count` of an item into the inventory, the way a pickup does; whether it was taken.
 fn add_item(inv: usize, hash: u32, count: i32) -> bool {
     let mut req = Block::<0x88>::new();
@@ -1229,6 +1331,49 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             }
             note(format!("{n} vehicles thrown into the air"));
         }
+        Ask::Bodyguards => {
+            let Some(me) = handle(ped) else { return };
+            let g = call_ret(GET_PED_GROUP_INDEX, &mut [me[0], me[1]], 2);
+            let mut n = 0;
+            for (i, p) in people_around(ped, 40.0, 3).into_iter().enumerate() {
+                if let Some(h) = handle(p) {
+                    call(SET_PED_AS_GROUP_MEMBER, &mut [h[0], h[1], g[0], g[1]]);
+                    call(GIVE_WEAPON_COLLECTION_TO_PED, &mut [h[0], h[1], u64::from(COLLECTIONS[i % COLLECTIONS.len()]), COLLECTION_TYPE]);
+                    n += 1;
+                }
+            }
+            note(format!("{n} bodyguards"));
+        }
+        Ask::ExplodeCars => {
+            let Some(c) = position(ped) else { return };
+            let mine = ped_vehicle(ped).unwrap_or(0);
+            let mut n = 0;
+            for v in live(VEHICLE_POOL).into_iter().filter(|&v| v != mine && near(v, c, 50.0)).take(12) {
+                if let Some(h) = handle(v) {
+                    call(EXPLODE_VEHICLE, &mut [h[0], h[1], 1, 0, 0, 0]);
+                    n += 1;
+                }
+            }
+            note(format!("{n} vehicles blown up"));
+        }
+        Ask::ExplosionAhead => {
+            let ent = ped_vehicle(ped).unwrap_or(ped);
+            let (Some(p), Some(f)) = (position(ent), forward(ent)) else { return };
+            let v = vcells([p[0] + f[0] * 12.0, p[1] + f[1] * 12.0, p[2]]);
+            // A grenade's kind (0), full damage, heard, seen, the camera shaken.
+            call(ADD_EXPLOSION, &mut [v[0], v[1], 0, fcell(1.0), 1, 0, fcell(1.0)]);
+            note("an explosion 12 m ahead".to_owned());
+        }
+        Ask::PopHeads => {
+            let mut n = 0;
+            for p in people_around(ped, 40.0, 20) {
+                if let Some(h) = handle(p) {
+                    call(EXPLODE_PED_HEAD, &mut [h[0], h[1], 0]);
+                    n += 1;
+                }
+            }
+            note(format!("{n} heads"));
+        }
         Ask::LaunchPeople => {
             let Some(c) = position(ped) else { return };
             let mut n = 0;
@@ -1382,9 +1527,11 @@ pub(super) fn service(ped: usize, now: u64) {
         }
     }
     noclip(&mut s, ped, now);
+    super_jump(ped);
     if now.saturating_sub(s.checked) < 500 {
         return;
     }
+    new_switches(ped);
     s.checked = now;
     // Held: a stopped clock, slow motion, the weather, the vehicle's damage.
     if available(Toggle::FreezeClock) {
@@ -1434,6 +1581,58 @@ pub(super) fn service(ped: usize, now: u64) {
             }
         }
     }
+}
+
+/// `Toggle::SuperJump`: when the player starts a jump, it goes three times as high.
+fn super_jump(ped: usize) {
+    if !(is_on(Toggle::SuperJump) && available(Toggle::SuperJump)) {
+        return;
+    }
+    let Some(h) = handle(ped) else { return };
+    let jumping = call_ret(IS_PED_JUMPING, &mut [h[0], h[1]], 1)[0] & 0xFF != 0;
+    if jumping && !JUMPING.swap(true, Ordering::Relaxed) {
+        let f = forward(ped).unwrap_or([0.0; 3]);
+        let v = vcells([f[0] * 6.0, f[1] * 6.0, 14.0]);
+        call(SET_ENTITY_VELOCITY, &mut [h[0], h[1], v[0], v[1]]);
+    } else if !jumping {
+        JUMPING.store(false, Ordering::Relaxed);
+    }
+}
+
+/// The new switches on the player and the player's vehicle; one turned off is put back once.
+fn new_switches(ped: usize) {
+    let bit = |t: Toggle| 1u32 << t as u32;
+    let applied = APPLIED.load(Ordering::Relaxed);
+    let mut now_applied = 0;
+    let me = handle(ped);
+    let car = ped_vehicle(ped).and_then(handle);
+    for t in [Toggle::NoRagdoll, Toggle::Invisible, Toggle::InfiniteBreath, Toggle::TyresProof, Toggle::AutoRepair, Toggle::FastCar] {
+        if !available(t) {
+            continue;
+        }
+        let on = is_on(t);
+        if !on && applied & bit(t) == 0 {
+            continue;
+        }
+        let target = match t {
+            Toggle::TyresProof | Toggle::AutoRepair | Toggle::FastCar => car,
+            _ => me,
+        };
+        let Some(h) = target else { continue };
+        match t {
+            Toggle::NoRagdoll => call(SET_PED_CAN_RAGDOLL, &mut [h[0], h[1], u64::from(!on)]),
+            Toggle::Invisible => call(SET_ENTITY_VISIBLE, &mut [h[0], h[1], u64::from(!on)]),
+            Toggle::InfiniteBreath => call(SET_PED_MAX_TIME_UNDERWATER, &mut [h[0], h[1], fcell(if on { 100_000.0 } else { 10.0 })]),
+            Toggle::TyresProof => call(SET_VEHICLE_TYRES_CAN_BURST, &mut [h[0], h[1], u64::from(!on)]),
+            Toggle::AutoRepair if on => call(SET_VEHICLE_FIXED, &mut [h[0], h[1]]),
+            Toggle::FastCar => call(MODIFY_VEHICLE_TOP_SPEED, &mut [h[0], h[1], fcell(if on { 60.0 } else { 0.0 })]),
+            _ => {}
+        }
+        if on {
+            now_applied |= bit(t);
+        }
+    }
+    APPLIED.store(now_applied, Ordering::Relaxed);
 }
 
 /// Noclip: the player (or the vehicle) held in the air and moved by the keys, through walls.

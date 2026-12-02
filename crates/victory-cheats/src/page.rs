@@ -127,16 +127,20 @@ enum T {
     LaunchCars,
     LaunchPeople,
     Clear,
+    Bodyguards,
+    ExplodeCars,
+    Explosion,
+    PopHeads,
 }
 
 /// The trainer's sections, in the menu's order.
 const SECTIONS: [(&str, &[T]); 6] = [
-    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Run, T::Heal, T::Wanted, T::AllowWeapons, T::GameHealth]),
+    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Toggle(3), T::Toggle(4), T::Toggle(5), T::Toggle(8), T::Run, T::Heal, T::Wanted, T::AllowWeapons, T::GameHealth]),
     ("WEAPONS", &[T::GiveAll, T::Weapon]),
-    ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2)]),
+    ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2), T::Toggle(6), T::Toggle(7), T::Toggle(9)]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
     ("WORLD", &[T::Density, T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow]),
-    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::LaunchCars, T::LaunchPeople, T::Clear]),
+    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::Bodyguards, T::LaunchCars, T::LaunchPeople, T::ExplodeCars, T::Explosion, T::PopHeads, T::Clear]),
 ];
 
 /// The next index of a list of `len` (`by` steps, round).
@@ -444,6 +448,10 @@ impl Page {
             Row::Trainer(T::LaunchCars) => self.ask(Ask::LaunchCars),
             Row::Trainer(T::LaunchPeople) => self.ask(Ask::LaunchPeople),
             Row::Trainer(T::Clear) => self.ask(Ask::ClearArea),
+            Row::Trainer(T::Bodyguards) => self.ask(Ask::Bodyguards),
+            Row::Trainer(T::ExplodeCars) => self.ask(Ask::ExplodeCars),
+            Row::Trainer(T::Explosion) => self.ask(Ask::ExplosionAhead),
+            Row::Trainer(T::PopHeads) => self.ask(Ask::PopHeads),
             Row::Table(i) => {
                 let mut table = cheats::table();
                 let Some(c) = table.get_mut(i) else { return };
@@ -642,6 +650,10 @@ impl Page {
             T::LaunchCars => ("THROW THE CARS AROUND UP", enter(Ask::LaunchCars)),
             T::LaunchPeople => ("THROW THE PEOPLE AROUND UP", enter(Ask::LaunchPeople)),
             T::Clear => ("CLEAR THE AREA", enter(Ask::ClearArea)),
+            T::Bodyguards => ("BODYGUARDS (3 PEOPLE NEAR)", enter(Ask::Bodyguards)),
+            T::ExplodeCars => ("BLOW UP THE CARS AROUND", enter(Ask::ExplodeCars)),
+            T::Explosion => ("EXPLOSION AHEAD", enter(Ask::ExplosionAhead)),
+            T::PopHeads => ("POP THE HEADS AROUND", enter(Ask::PopHeads)),
             T::Toggle(i) => {
                 let t = Toggle::ALL[usize::from(i)];
                 (t.label(), (if !more::available(t) { "NOT IN THIS VERSION" } else if more::is_on(t) { "< ON >" } else { "< OFF >" }).to_owned())
