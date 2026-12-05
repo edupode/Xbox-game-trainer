@@ -60,6 +60,14 @@ The **Save editor** button in the launcher opens your saves (it finds the game's
 pick one):
 
 - **Money**: each character's cash in the pocket and stash at home, set to any amount up to $50,000,000.
+- **Lucia / Jason** (1.4.0): levels, the health, stamina, melee and focus bars, skills and specials.
+- **Weapons**: ammo filled and the missing types, every checked gun, finishes, extra parts.
+- **Wardrobe**: every piece of clothing the game has written in a save; saved outfits (experimental).
+- **Cars**: every garage, turbo, transmission and nitrous on parked cars.
+- **Progress** and **World**: challenges, awards, stunts, meditation, activities, the 62 cheats, collectibles, map
+  places, robberies, hoops, gyms and the compendium.
+- These tabs are based on [Save Garage](https://github.com/NotHGM/save-garage) by NotHGM (GPL-3.0). An edited save loaded in the
+  game on our test; tell us if one does not.
 - **Export JSON / Import JSON**: the whole save as a text file, to change anything else by hand and put it back.
 - A copy of the save goes to `%LOCALAPPDATA%\XboxGameTrainer\save-backups` before every change (**Backups** opens it).
 - Close the game first. Over $20,000 a character, load the save with the trainer on (see above).

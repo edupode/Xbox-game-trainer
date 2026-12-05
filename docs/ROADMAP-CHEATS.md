@@ -28,8 +28,15 @@ pictures, before it is called working.
    hash and the container it belongs in, and a way to have the HUD refresh at once.
 3. Endless amounts in bags (money and product), several bags.
 4. Endless focus; slow motion on a key.
-5. Save editor, the rest of it: money is done (1.3.0); next items, characters, progress, cars and position on their
-   own screens (until then: Export JSON, change it by hand, Import JSON).
+5. Save editor, the rest of it (in testing, 5 Dec 2026): new tabs for weapons (ammo filled and the missing types,
+   every checked gun, finishes, extra parts, owned variants made usable), wardrobe (every piece the game itself has
+   written in a save; the saved outfits, experimental), cars (every garage, turbo/transmission/nitrous on parked
+   cars), progress (challenges, profile awards, stunts, meditation, checked activities, the 62 cheats, collectibles,
+   map places, robberies, hoops, gyms, compendium) and each character's capacity bars, all from Save Garage by
+   NotHGM. On two saves every option applied without an error and the written save read back the same, and the
+   edited save loaded in the game (VIctory 0.3.60 build, 5 Dec 2026): longer health and stamina bars, and the
+   game itself announcing a garage's vehicle as unlocked. Still to look at in the game: the weapon wheel and the
+   wardrobe. Position stays for later (Export JSON, change it by hand, Import JSON).
 6. Lucia unlocked; locks opened in one press; trackers off cars as if they were the player's; unlock all.
 7. Easter eggs as built-in places (coordinates checked in a game each).
 8. Start any mission (START_NEW_SCRIPT_WITH_NAME_HASH exists; a mission out of order may break progress: on a

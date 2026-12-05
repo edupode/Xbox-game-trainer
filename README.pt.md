@@ -60,6 +60,14 @@ O botão **Editor de saves** do launcher abre os teus saves (encontra sozinho as
 uma):
 
 - **Dinheiro**: o dinheiro de cada personagem no bolso e guardado em casa, com a quantia que quiseres até $50.000.000.
+- **Lucia / Jason** (1.4.0): níveis, as barras de vida, estamina, combate e foco, habilidades e especiais.
+- **Armas**: munição cheia e os tipos que faltam, todas as armas verificadas, acabamentos, peças extra.
+- **Roupa**: todas as peças que o jogo já escreveu num save; conjuntos guardados (experimental).
+- **Carros**: todas as garagens, turbo, transmissão e nitro nos carros estacionados.
+- **Progresso** e **Mundo**: desafios, prémios, acrobacias, meditação, atividades, os 62 cheats, colecionáveis,
+  lugares do mapa, assaltos, aros, ginásios e o compêndio.
+- Estas abas baseiam-se no [Save Garage](https://github.com/NotHGM/save-garage) do NotHGM (GPL-3.0). Um save editado carregou no
+  jogo no nosso teste; avisa-nos se algum não carregar.
 - **Exportar JSON / Importar JSON**: o save inteiro num ficheiro de texto, para mudar o resto à mão e voltar a pô-lo.
 - Antes de cada mudança fica uma cópia do save em `%LOCALAPPDATA%\XboxGameTrainer\save-backups` (**Cópias** abre-a).
 - Fecha o jogo primeiro. Com mais de $20.000 por personagem, carrega o save com o trainer ligado (ver acima).

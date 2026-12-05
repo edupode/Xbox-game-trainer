@@ -35,14 +35,14 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("edupode")]
 [assembly: AssemblyProduct("Xbox Game Trainer")]
 [assembly: AssemblyCopyright("edupode. GPL-3.0-or-later with attribution. github.com/edupode/Xbox-game-trainer")]
-[assembly: AssemblyVersion("1.3.1.0")]
-[assembly: AssemblyFileVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace XboxGameTrainer
 {
     static class App
     {
-        public const string Version = "1.3.1";
+        public const string Version = "1.4.0";
         public const string Repo = "edupode/Xbox-game-trainer";
         public const string Page = "https://github.com/edupode/Xbox-game-trainer";
         public const string Discord = "https://discord.gg/gtaport";
@@ -57,7 +57,17 @@ namespace XboxGameTrainer
         // Where the logs of games go (the same private report box as Julia's Launcher's).
         public const string ReportEndpoint = "https://vi-hardware.edupodept.workers.dev/v1/report";
 
-        public static readonly bool Pt = CultureInfo.CurrentUICulture.Name.StartsWith("pt", StringComparison.OrdinalIgnoreCase);
+        // The language: the one picked in a window (settings.ini lang=), else Windows'.
+        public static bool Pt = StartPt();
+        static bool StartPt()
+        {
+            var l = Get("lang");
+            if (l == "pt") return true;
+            if (l == "en") return false;
+            return CultureInfo.CurrentUICulture.Name.StartsWith("pt", StringComparison.OrdinalIgnoreCase);
+        }
+        // A save folder given on the command line (--dir): Julia's Launcher's save library opens the editor on it.
+        public static string SaveDirArg;
         public static string L(string en, string pt) { return Pt ? pt : en; }
 
         public static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
@@ -101,63 +111,85 @@ namespace XboxGameTrainer
             catch (Exception) { }
         }
 
+        /// XboxGameTrainer.exe opens the trainer; with --save-editor only the save editor (Julia's Launcher's save
+        /// library starts it so), with --dir <folder> on the saves in that folder and --lang en|pt in that language.
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2 for GitHub
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            bool editor = false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--save-editor") editor = true;
+                else if (args[i] == "--dir" && i + 1 < args.Length) SaveDirArg = args[++i];
+                else if (args[i] == "--lang" && i + 1 < args.Length) Pt = args[++i].StartsWith("pt", StringComparison.OrdinalIgnoreCase);
+            }
+            if (editor) Application.Run(new SaveEditorForm(SaveDirArg));
+            else Application.Run(new MainForm());
         }
     }
 
-    static class Theme
+    // One step of what the launcher does, drawn as a card with a state mark: a ring while waiting, a blue ring while
+    // working, a green check when done, amber when it needs the player, red when it failed.
+    class StepView : PsCard
     {
-        public static Color Back = Color.FromArgb(18, 20, 28);
-        public static Color Card = Color.FromArgb(28, 31, 43);
-        public static Color Line = Color.FromArgb(48, 52, 70);
-        public static Color Text = Color.FromArgb(232, 234, 242);
-        public static Color Muted = Color.FromArgb(150, 156, 178);
-        public static Color Green = Color.FromArgb(16, 124, 16);       // the Xbox green
-        public static Color GreenLight = Color.FromArgb(92, 214, 92);
-        public static Color Discord = Color.FromArgb(88, 101, 242);
-        public static Color Amber = Color.FromArgb(240, 180, 60);
-        public static Color Red = Color.FromArgb(232, 92, 92);
-        public static Font Ui(float size, FontStyle style = FontStyle.Regular) { return new Font("Segoe UI", size, style); }
-    }
-
-    // One step of what the launcher does, drawn as a line with a state dot.
-    class StepView : Control
-    {
-        public string Title = "", Detail = "";
+        static readonly Font TitleFont = Ps.Semi(11f), DetailFont = Ps.Ui(9f);
+        static readonly Color Ink = Color.FromArgb(10, 18, 40);
+        public string Title = "";
+        public Func<string> Detail;   // asked at every paint, so a change of language shows at once
         public int State; // 0 waiting, 1 working, 2 done, 3 attention, 4 failed
-        public StepView() { DoubleBuffered = true; Height = 58; BackColor = Theme.Card; }
+        public bool Link;  // it can be clicked (a newer trainer is out)
+
+        public StepView() { Size = new Size(608, 64); }
+
+        public string DetailText
+        {
+            get { try { return Detail == null ? "" : Detail() ?? ""; } catch (Exception) { return ""; } }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { if (Link) { Fill = Ps.CardHover; Invalidate(); } base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { Fill = Ps.Card; Invalidate(); base.OnMouseLeave(e); }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Theme.Card);
-            var dot = State == 2 ? Theme.GreenLight : State == 3 ? Theme.Amber : State == 4 ? Theme.Red : State == 1 ? Theme.Text : Theme.Line;
-            using (var b = new SolidBrush(dot)) g.FillEllipse(b, 16, 20, 16, 16);
-            if (State == 2) using (var p = new Pen(Theme.Card, 2.2f)) g.DrawLines(p, new[] { new PointF(20, 28), new PointF(23, 31), new PointF(28, 24) });
-            TextRenderer.DrawText(g, Title, Theme.Ui(10.5f, FontStyle.Bold), new Point(44, 9), Theme.Text);
-            TextRenderer.DrawText(g, Detail, Theme.Ui(9f), new Rectangle(44, 31, Width - 56, 22), Theme.Muted, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-        }
-    }
-
-    class FlatButton : Button
-    {
-        public FlatButton(string text, bool main)
-        {
-            Text = text;
-            FlatStyle = FlatStyle.Flat;
-            FlatAppearance.BorderSize = main ? 0 : 1;
-            FlatAppearance.BorderColor = Theme.Line;
-            BackColor = main ? Theme.Green : Theme.Card;
-            ForeColor = Theme.Text;
-            Font = Theme.Ui(10f, main ? FontStyle.Bold : FontStyle.Regular);
-            Height = 40;
-            Cursor = Cursors.Hand;
+            Ps.Smooth(g);
+            float cx = 34, cy = Height / 2f, r = 11;
+            var ring = new RectangleF(cx - r, cy - r, 2 * r, 2 * r);
+            switch (State)
+            {
+                case 1:
+                    using (var pen = new Pen(Ps.BlueLight, 2f)) g.DrawEllipse(pen, ring);
+                    using (var b = new SolidBrush(Ps.BlueLight)) g.FillEllipse(b, cx - 4.5f, cy - 4.5f, 9, 9);
+                    break;
+                case 2:
+                    using (var b = new SolidBrush(Ps.Good)) g.FillEllipse(b, ring);
+                    using (var pen = new Pen(Ink, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                        g.DrawLines(pen, new[] { new PointF(cx - 5, cy + 0.5f), new PointF(cx - 1.5f, cy + 4), new PointF(cx + 5, cy - 3.5f) });
+                    break;
+                case 3:
+                    using (var b = new SolidBrush(Ps.Warn)) g.FillEllipse(b, ring);
+                    using (var pen = new Pen(Ink, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, cx, cy - 5.5f, cx, cy + 1f);
+                    using (var b = new SolidBrush(Ink)) g.FillEllipse(b, cx - 1.4f, cy + 3.6f, 2.8f, 2.8f);
+                    break;
+                case 4:
+                    using (var b = new SolidBrush(Ps.Bad)) g.FillEllipse(b, ring);
+                    using (var pen = new Pen(Ink, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    {
+                        g.DrawLine(pen, cx - 4, cy - 4, cx + 4, cy + 4);
+                        g.DrawLine(pen, cx - 4, cy + 4, cx + 4, cy - 4);
+                    }
+                    break;
+                default:
+                    using (var pen = new Pen(Ps.Faint, 2f)) g.DrawEllipse(pen, ring);
+                    break;
+            }
+            var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            TextRenderer.DrawText(g, Title, TitleFont, new Rectangle(62, 11, Width - 84, 24), Ps.Text, flags);
+            var tint = State == 4 ? Ps.Bad : Link ? Ps.BlueLight : Ps.Muted;
+            TextRenderer.DrawText(g, DetailText, DetailFont, new Rectangle(62, 35, Width - 84, 20), tint, flags);
         }
     }
 
@@ -289,97 +321,119 @@ namespace XboxGameTrainer
         public string Note = "";
     }
 
-    class MainForm : Form
+    class MainForm : PsForm
     {
         readonly StepView engine = new StepView(), kind = new StepView(), install = new StepView(), update = new StepView(), game = new StepView();
-        readonly FlatButton go, pick, remove, discord;
-        readonly CheckBox logsBox;
+        readonly PsButton go, pick, remove, discord, saves, en, pt;
+        readonly PsToggle logsBox;
+        readonly PsLabel sub, logsText, logsNote;
+        readonly LinkLabel discordLink, credit;
         readonly NotifyIcon tray;
         readonly Dictionary<int, Session> sessions = new Dictionary<int, Session>();
         string engineExe, launcherExe;
         bool quitting, trayTold;
         volatile bool watching;
 
+        const int Left0 = 36, Inner = 608;   // the column everything lines up on
+        const int PillLeft = Left0 - 3;      // a pill is drawn 3 px inside its control
+        const int PillRight = Left0 + Inner + 3;
+
         public MainForm()
         {
             Text = "Xbox Game Trainer " + App.Version + " - by edupode";
-            BackColor = Theme.Back;
-            ForeColor = Theme.Text;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(620, 650);
+            ClientSize = new Size(Left0 * 2 + Inner, 736);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            var title = new Label { Text = "XBOX GAME TRAINER", Font = Theme.Ui(20f, FontStyle.Bold), ForeColor = Theme.GreenLight, AutoSize = true, Location = new Point(24, 14) };
-            var by = new Label { Text = "by edupode", Font = Theme.Ui(11f, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = true, Location = new Point(300, 26) };
-            var sub = new Label { Text = App.L("Cheats for any VIctory build. Press F8 in the game.", "Cheats para qualquer build VIctory. Carrega F8 no jogo."), Font = Theme.Ui(10f), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(27, 54) };
+            // The name, as a console's home screen shows a game's.
+            var title = new PsLabel("Xbox Game Trainer", Ps.Light(26f), Ps.Text) { Location = new Point(Left0 - 4, 20) };
+            var by = new PsLabel("by edupode", Ps.Semi(11f), Ps.Muted);
+            by.Location = new Point(title.Left + title.PreferredWidth + 4, title.Top + title.PreferredHeight - by.PreferredHeight - 8);
+            sub = new PsLabel("", Ps.Ui(10f), Ps.Muted) { Location = new Point(Left0, 72) };
             Controls.Add(title);
             Controls.Add(by);
             Controls.Add(sub);
 
-            int y = 88;
+            // The language, top right (as in the save editor).
+            en = new PsButton("English", !App.Pt) { Width = 104, Height = 36, Font = Ps.Semi(9f) };
+            pt = new PsButton("Portugu\u00eas", App.Pt) { Width = 112, Height = 36, Font = Ps.Semi(9f) };
+            pt.Location = new Point(PillRight - pt.Width, 24);
+            en.Location = new Point(pt.Left - 4 - en.Width, 24);
+            en.Click += (s, e) => Language(false);
+            pt.Click += (s, e) => Language(true);
+            Controls.Add(en);
+            Controls.Add(pt);
+
+            // The five steps, one card each.
+            int y = 112;
             foreach (var s in new[] { engine, kind, install, update, game })
             {
-                s.Location = new Point(24, y);
-                s.Width = 572;
+                s.Location = new Point(Left0, y);
+                s.Width = Inner;
                 Controls.Add(s);
-                y += 64;
+                y += 74;
             }
-            engine.Title = App.L("Find your game build", "Encontrar a tua build do jogo");
-            kind.Title = App.L("See which build it is", "Ver que build e");
-            install.Title = App.L("Install the cheats", "Instalar os cheats");
-            update.Title = App.L("Look for a newer trainer", "Procurar um trainer mais novo");
-            game.Title = App.L("Put the cheats in the game", "Meter os cheats no jogo");
+            y += 4;
 
-            go = new FlatButton(App.L("Start the game", "Abrir o jogo"), true) { Location = new Point(24, y + 6), Width = 200 };
-            pick = new FlatButton(App.L("Choose victory.exe...", "Escolher o victory.exe..."), false) { Location = new Point(234, y + 6), Width = 200 };
-            remove = new FlatButton(App.L("Uninstall", "Desinstalar"), false) { Location = new Point(444, y + 6), Width = 152 };
+            go = new PsButton("", true) { Location = new Point(PillLeft, y) };
+            pick = new PsButton("", false) { Location = new Point(PillLeft, y) };
+            remove = new PsButton("", false) { Location = new Point(PillLeft, y) };
             go.Click += (s, e) => StartGame();
             pick.Click += (s, e) => PickEngine();
             remove.Click += (s, e) => Uninstall();
             Controls.AddRange(new Control[] { go, pick, remove });
-            y += 58;
+            y += 54;
 
-            logsBox = new CheckBox
-            {
-                Text = App.L("Send a log of each game to edupode (to fix what breaks; your user name is taken out)", "Enviar uma log de cada jogo ao edupode (para arrumar o que falha; sem o teu nome de utilizador)"),
-                Font = Theme.Ui(9f), ForeColor = Theme.Text, AutoSize = false, Width = 572, Height = 22, Location = new Point(24, y),
-                Checked = App.Get("share_logs") != "0",
-            };
-            logsBox.CheckedChanged += (s, e) => App.Set("share_logs", logsBox.Checked ? "1" : "0");
-            Controls.Add(logsBox);
-            y += 32;
+            // The game logs: a switch on a card, the sentence beside it (clicking the sentence flips it too).
+            var logsCard = new PsCard { Location = new Point(Left0, y), Size = new Size(Inner, 64) };
+            logsBox = new PsToggle { On = App.Get("share_logs") != "0" };
+            logsBox.Location = new Point(Inner - 22 - logsBox.Width, (logsCard.Height - logsBox.Height) / 2);
+            logsBox.Changed += (s, e) => App.Set("share_logs", logsBox.On ? "1" : "0");
+            logsText = new PsLabel("", Ps.Ui(10.5f), Ps.Text) { AutoSize = false, Location = new Point(22, 10), Size = new Size(logsBox.Left - 22 - 20, 24), Cursor = Cursors.Hand };
+            logsNote = new PsLabel("", Ps.Ui(8.5f), Ps.Muted) { AutoSize = false, Location = new Point(23, 34), Size = new Size(logsBox.Left - 23 - 20, 20), Cursor = Cursors.Hand };
+            logsText.Click += (s, e) => logsBox.On = !logsBox.On;
+            logsNote.Click += (s, e) => logsBox.On = !logsBox.On;
+            logsCard.Controls.Add(logsText);
+            logsCard.Controls.Add(logsNote);
+            logsCard.Controls.Add(logsBox);
+            Controls.Add(logsCard);
+            y += 80;
 
-            discord = new FlatButton(App.L("Join the Discord", "Entra no Discord"), true) { Location = new Point(24, y), Width = 200, BackColor = Theme.Discord };
+            discord = new PsButton("", false) { Location = new Point(PillLeft, y) };
             discord.Click += (s, e) => Open(App.Discord);
-            var discordLink = new LinkLabel { Text = "discord.gg/gtaport", Font = Theme.Ui(9.5f), LinkColor = Theme.Text, ActiveLinkColor = Theme.GreenLight, AutoSize = true, Location = new Point(234, y + 11) };
+            discordLink = new LinkLabel
+            {
+                Text = "discord.gg/gtaport", Font = Ps.Ui(9.5f), LinkColor = Ps.BlueLight, ActiveLinkColor = Ps.Text, BackColor = Color.Transparent,
+                LinkBehavior = LinkBehavior.HoverUnderline, AutoSize = true, Location = new Point(PillLeft, y + 10),
+            };
             discordLink.LinkClicked += (s, e) => Open(App.Discord);
+            saves = new PsButton("", false) { Location = new Point(PillLeft, y) };
+            saves.Click += (s, e) =>
+            {
+                using (var f = new SaveEditorForm()) { f.StartPosition = FormStartPosition.CenterParent; f.ShowDialog(this); }
+                Texts(); // the language may have been changed in there
+            };
             Controls.Add(discord);
             Controls.Add(discordLink);
-            var saves = new FlatButton(App.L("Save editor", "Editor de saves"), false) { Location = new Point(396, y), Width = 200 };
-            saves.Click += (s, e) => { using (var f = new SaveEditorForm()) f.ShowDialog(this); };
             Controls.Add(saves);
-            y += 52;
+            y += 58;
 
             // The credits: part of the program, on its main window, always.
-            var credit = new Label
+            credit = new LinkLabel
             {
-                Text = App.L("Made by edupode. Using this work? Credit edupode and link the repository: ", "Feito por edupode. Vais usar este trabalho? Da os creditos ao edupode e poe o link do repositorio: ") + App.Credits,
-                Font = Theme.Ui(8.5f), ForeColor = Theme.Muted, AutoSize = false, Width = 572, Height = 34, Location = new Point(24, y)
+                Font = Ps.Ui(8.5f), ForeColor = Ps.Muted, LinkColor = Ps.BlueLight, ActiveLinkColor = Ps.Text, BackColor = Color.Transparent,
+                LinkBehavior = LinkBehavior.HoverUnderline, AutoSize = false, Location = new Point(Left0, y), Size = new Size(Inner, 40), UseMnemonic = false,
             };
-            var link = new LinkLabel { Text = App.Page, Font = Theme.Ui(8.5f), LinkColor = Theme.GreenLight, ActiveLinkColor = Theme.Text, AutoSize = true, Location = new Point(24, y + 36) };
-            link.LinkClicked += (s, e) => Open(App.Page);
+            credit.LinkClicked += (s, e) => Open(App.Page);
             Controls.Add(credit);
-            Controls.Add(link);
 
             tray = new NotifyIcon { Icon = Icon, Text = "Xbox Game Trainer by edupode", Visible = false };
-            var menu = new ContextMenu();
-            menu.MenuItems.Add(App.L("Open", "Abrir"), (s, e) => ShowAgain());
-            menu.MenuItems.Add("Discord", (s, e) => Open(App.Discord));
-            menu.MenuItems.Add(App.L("Quit", "Sair"), (s, e) => { quitting = true; Close(); });
-            tray.ContextMenu = menu;
             tray.DoubleClick += (s, e) => ShowAgain();
+
+            Texts();
+            ActiveControl = go; // the focus starts on the main action, as a console's menu does
 
             // Closing the window keeps the trainer watching for the game, in the tray.
             FormClosing += (s, e) =>
@@ -398,14 +452,84 @@ namespace XboxGameTrainer
             Shown += (s, e) => { AskLogs(); new Thread(RunAll) { IsBackground = true }.Start(); };
         }
 
+        // Every text of the window in the language picked, and what is placed by the width of its text.
+        void Texts()
+        {
+            SuspendLayout();
+            en.Main = !App.Pt; en.Invalidate();
+            pt.Main = App.Pt; pt.Invalidate();
+            sub.Text = App.L("Cheats for any VIctory build. Press F8 in the game.", "Cheats para qualquer build VIctory. Carrega F8 no jogo.");
+
+            engine.Title = App.L("Find your game build", "Encontrar a tua build do jogo");
+            kind.Title = App.L("See which build it is", "Ver que build e");
+            install.Title = App.L("Install the cheats", "Instalar os cheats");
+            update.Title = App.L("Look for a newer trainer", "Procurar um trainer mais novo");
+            game.Title = App.L("Put the cheats in the game", "Meter os cheats no jogo");
+            foreach (var s in new[] { engine, kind, install, update, game }) s.Invalidate();
+
+            go.Text = App.L("Start the game", "Abrir o jogo");
+            go.Width = go.Fit(200);
+            pick.Text = App.L("Choose victory.exe...", "Escolher o victory.exe...");
+            pick.Width = pick.Fit(200);
+            pick.Left = go.Right + 6;
+            remove.Text = App.L("Uninstall", "Desinstalar");
+            remove.Width = remove.Fit(150);
+            remove.Left = PillRight - remove.Width;
+
+            // The sentence on two lines: what it does, and (why) in grey under it.
+            var logs = App.L("Send a log of each game to edupode (to fix what breaks; your user name is taken out)", "Enviar uma log de cada jogo ao edupode (para arrumar o que falha; sem o teu nome de utilizador)");
+            int cut = logs.IndexOf(" (", StringComparison.Ordinal);
+            logsText.Text = cut > 0 ? logs.Substring(0, cut) : logs;
+            logsNote.Text = cut > 0 ? logs.Substring(cut + 1) : "";
+
+            discord.Text = App.L("Join the Discord", "Entra no Discord");
+            discord.Width = discord.Fit(180);
+            discordLink.Left = discord.Right + 10;
+            saves.Text = App.L("Save editor", "Editor de saves");
+            saves.Width = saves.Fit(180);
+            saves.Left = PillRight - saves.Width;
+
+            credit.Text = App.L("Made by edupode. Using this work? Credit edupode and link the repository: ", "Feito por edupode. Vais usar este trabalho? Da os creditos ao edupode e poe o link do repositorio: ") + App.Credits;
+            credit.Links.Clear();
+            int at = credit.Text.IndexOf(App.Page, StringComparison.Ordinal);
+            if (at >= 0) credit.Links.Add(at, App.Page.Length, App.Page);
+
+            var menu = new ContextMenu();
+            menu.MenuItems.Add(App.L("Open", "Abrir"), (s, e) => ShowAgain());
+            menu.MenuItems.Add("Discord", (s, e) => Open(App.Discord));
+            menu.MenuItems.Add(App.L("Quit", "Sair"), (s, e) => { quitting = true; Close(); });
+            var old = tray.ContextMenu;
+            tray.ContextMenu = menu;
+            if (old != null) old.Dispose();
+            ResumeLayout();
+            Invalidate(true);
+        }
+
+        void Language(bool toPt)
+        {
+            if (App.Pt == toPt) return;
+            App.Pt = toPt;
+            App.Set("lang", toPt ? "pt" : "en");
+            Texts();
+        }
+
         void ShowAgain() { Show(); WindowState = FormWindowState.Normal; Activate(); tray.Visible = false; }
 
         void Ui(Action a) { try { BeginInvoke(a); } catch (Exception) { } }
 
+        // A step's state; the detail is a text that does not change with the language (a path, an error from Windows) ...
         void Step(StepView v, int state, string detail)
+        {
+            Step(v, state, () => detail);
+        }
+
+        // ... or one made in the language of the moment.
+        void Step(StepView v, int state, Func<string> detail)
         {
             Ui(() => { v.State = state; v.Detail = detail; v.Invalidate(); });
         }
+
+        static Func<string> T(string en, string pt) { return () => App.L(en, pt); }
 
         static void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { } }
 
@@ -437,7 +561,7 @@ namespace XboxGameTrainer
             });
             var on = MessageBox.Show(this, text, App.L("Game logs", "Logs do jogo"), MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes;
             App.Set("share_logs", on ? "1" : "0");
-            logsBox.Checked = on;
+            logsBox.On = on;
         }
 
         // Everything, in order, as soon as the window shows; then the watch for the game.
@@ -457,7 +581,7 @@ namespace XboxGameTrainer
 
         void FindEngine()
         {
-            Step(engine, 1, App.L("Looking...", "A procurar..."));
+            Step(engine, 1, T("Looking...", "A procurar..."));
             var candidates = new List<string>();
             var saved = App.Get("engine");
             if (!string.IsNullOrEmpty(saved)) candidates.Add(saved);
@@ -468,17 +592,17 @@ namespace XboxGameTrainer
             candidates.Add(Path.Combine(App.VictoryHome, "app", "victory.exe"));
             engineExe = candidates.FirstOrDefault(File.Exists);
             if (engineExe == null)
-                Step(engine, 3, App.L("None picked: any build you start is found while this is open. Or choose victory.exe.", "Nenhuma escolhida: qualquer build que abras e encontrada enquanto isto esta aberto. Ou escolhe o victory.exe."));
+                Step(engine, 3, T("None picked: any build you start is found while this is open. Or choose victory.exe.", "Nenhuma escolhida: qualquer build que abras e encontrada enquanto isto esta aberto. Ou escolhe o victory.exe."));
             else
                 Step(engine, 2, engineExe);
         }
 
         Build ReadKind()
         {
-            if (engineExe == null) { Step(kind, 3, App.L("Read when the game starts.", "Lida quando o jogo abrir.")); return Build.Unknown; }
-            Step(kind, 1, App.L("Reading the build...", "A ler a build..."));
+            if (engineExe == null) { Step(kind, 3, T("Read when the game starts.", "Lida quando o jogo abrir.")); return Build.Unknown; }
+            Step(kind, 1, T("Reading the build...", "A ler a build..."));
             var b = Builds.Of(engineExe);
-            Step(kind, b == Build.Unknown ? 3 : 2, Builds.Name(b));
+            Step(kind, b == Build.Unknown ? 3 : 2, () => Builds.Name(b));
             return b;
         }
 
@@ -509,29 +633,30 @@ namespace XboxGameTrainer
 
         void Install(Build b)
         {
-            Step(install, 1, App.L("Copying...", "A copiar..."));
+            Step(install, 1, T("Copying...", "A copiar..."));
             try
             {
                 var dll = Dll();
                 var places = new List<string>();
                 // NV, NV-Next and Foxhound load it from here; for other builds it is put in the game from here.
-                if (!Put(App.SharedMods, dll)) { Step(install, 3, App.L("Close the game first, then open this again.", "Fecha o jogo primeiro e abre isto outra vez.")); return; }
+                if (!Put(App.SharedMods, dll)) { Step(install, 3, T("Close the game first, then open this again.", "Fecha o jogo primeiro e abre isto outra vez.")); return; }
                 places.Add(App.SharedMods);
                 if (b == Build.ModsFolder)
                 {
                     var mods = Path.Combine(Path.GetDirectoryName(engineExe), "mods");
-                    if (!Put(mods, dll)) { Step(install, 3, App.L("Close the game first, then open this again.", "Fecha o jogo primeiro e abre isto outra vez.")); return; }
+                    if (!Put(mods, dll)) { Step(install, 3, T("Close the game first, then open this again.", "Fecha o jogo primeiro e abre isto outra vez.")); return; }
                     places.Add(mods);
                 }
                 App.Set("installed", string.Join(";", places.ToArray()));
-                Step(install, 2, (b == Build.BuiltIn ? App.L("Ready for other builds; this one has its own. ", "Pronto para outras builds; esta tem os seus. ") : App.L("Installed in ", "Instalado em ")) + string.Join(" + ", places.ToArray()));
+                var where = string.Join(" + ", places.ToArray());
+                Step(install, 2, () => (b == Build.BuiltIn ? App.L("Ready for other builds; this one has its own. ", "Pronto para outras builds; esta tem os seus. ") : App.L("Installed in ", "Instalado em ")) + where);
             }
             catch (Exception ex) { Step(install, 4, ex.Message); }
         }
 
         void CheckUpdate()
         {
-            Step(update, 1, App.L("Asking GitHub...", "A perguntar ao GitHub..."));
+            Step(update, 1, T("Asking GitHub...", "A perguntar ao GitHub..."));
             try
             {
                 using (var w = new WebClient())
@@ -541,16 +666,17 @@ namespace XboxGameTrainer
                     var m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([0-9.]+)");
                     if (m.Success && new Version(m.Groups[1].Value) > new Version(App.Version))
                     {
-                        Step(update, 3, App.L("Version ", "Versao ") + m.Groups[1].Value + App.L(" is out: click to download.", " ja saiu: clica para descarregar."));
-                        Ui(() => update.Click += (s, e) => Open(App.Page + "/releases/latest"));
+                        var newer = m.Groups[1].Value;
+                        Step(update, 3, () => App.L("Version ", "Versao ") + newer + App.L(" is out: click to download.", " ja saiu: clica para descarregar."));
+                        Ui(() => { update.Click += (s, e) => Open(App.Page + "/releases/latest"); update.Link = true; update.Cursor = Cursors.Hand; update.Invalidate(); });
                         return;
                     }
                 }
-                Step(update, 2, App.L("You have the latest (", "Tens a mais recente (") + App.Version + ").");
+                Step(update, 2, () => App.L("You have the latest (", "Tens a mais recente (") + App.Version + ").");
             }
             catch (Exception)
             {
-                Step(update, 2, App.L("Could not ask GitHub; this one is ", "Nao deu para perguntar ao GitHub; esta e a ") + App.Version + ".");
+                Step(update, 2, () => App.L("Could not ask GitHub; this one is ", "Nao deu para perguntar ao GitHub; esta e a ") + App.Version + ".");
             }
         }
 
@@ -598,7 +724,7 @@ namespace XboxGameTrainer
         // While open: every build that starts gets the cheats (unless it has them), and each game's log is sent when it closes.
         void Watch()
         {
-            Step(game, 1, App.L("Waiting for the game: start your build as usual.", "A espera do jogo: abre a tua build como sempre."));
+            Step(game, 1, T("Waiting for the game: start your build as usual.", "A espera do jogo: abre a tua build como sempre."));
             while (watching)
             {
                 try { Tick(); } catch (Exception) { }
@@ -624,11 +750,11 @@ namespace XboxGameTrainer
                 // A moment for the process to set itself up (and for NV-like builds to load their mods folder).
                 if ((DateTime.Now - s.Start).TotalSeconds < 2) continue;
                 s.Tried = true;
-                if (Inject.Has(p)) { s.Note = "loaded by the build"; Step(game, 2, App.L("In the game (its build loaded them): press F8.", "No jogo (a build carregou-os): carrega F8.")); continue; }
+                if (Inject.Has(p)) { s.Note = "loaded by the build"; Step(game, 2, T("In the game (its build loaded them): press F8.", "No jogo (a build carregou-os): carrega F8.")); continue; }
                 var why = Inject.Into(p, InjectedDll);
                 s.Injected = why == null;
                 s.Note = why == null ? "put in by the launcher" : "not put in: " + why;
-                Step(game, why == null ? 2 : 4, why == null
+                Step(game, why == null ? 2 : 4, () => why == null
                     ? App.L("In the game: press F8 (it finds the game in a few seconds).", "No jogo: carrega F8 (encontra o jogo em poucos segundos).")
                     : App.L("Could not put the cheats in: ", "Nao deu para meter os cheats: ") + why);
             }
@@ -640,7 +766,7 @@ namespace XboxGameTrainer
                 sessions.Remove(s.Pid);
                 int code = -1;
                 try { code = s.Proc.ExitCode; } catch (Exception) { }
-                Step(game, 1, App.L("Waiting for the game: start your build as usual.", "A espera do jogo: abre a tua build como sempre."));
+                Step(game, 1, T("Waiting for the game: start your build as usual.", "A espera do jogo: abre a tua build como sempre."));
                 if (s.Kind != Build.ModsFolder && s.Kind != Build.BuiltIn && App.Get("share_logs") != "0" && (DateTime.Now - s.Start).TotalSeconds > 20)
                     SendLog(s, code);
             }
@@ -797,7 +923,7 @@ namespace XboxGameTrainer
                         req.ContentLength = data.Length;
                         using (var st = req.GetRequestStream()) st.Write(data, 0, data.Length);
                         using (var r = (HttpWebResponse)req.GetResponse()) { }
-                        Step(game, 1, App.L("Game log sent to edupode. Thank you! Waiting for the game.", "Log do jogo enviada ao edupode. Obrigado! A espera do jogo."));
+                        Step(game, 1, T("Game log sent to edupode. Thank you! Waiting for the game.", "Log do jogo enviada ao edupode. Obrigado! A espera do jogo."));
                         return;
                     }
                 }
@@ -818,7 +944,7 @@ namespace XboxGameTrainer
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 App.Set("engine", d.FileName);
             }
-            foreach (var s in new[] { engine, kind, install, update }) { s.State = 0; s.Detail = ""; s.Invalidate(); }
+            foreach (var s in new[] { engine, kind, install, update }) { s.State = 0; s.Detail = null; s.Invalidate(); }
             new Thread(RunAll) { IsBackground = true }.Start();
         }
 
@@ -833,9 +959,9 @@ namespace XboxGameTrainer
                 catch (Exception ex) { error = ex.Message; }
             }
             App.Set("installed", "");
-            Step(install, error == null ? 3 : 4, error ?? App.L("Uninstalled: F8 does nothing until you install it again (open this program).", "Desinstalado: o F8 nao faz nada ate voltares a instalar (abre este programa)."));
+            Step(install, error == null ? 3 : 4, () => error ?? App.L("Uninstalled: F8 does nothing until you install it again (open this program).", "Desinstalado: o F8 nao faz nada ate voltares a instalar (abre este programa)."));
             watching = false;
-            Step(game, 3, App.L("Not watching for the game.", "Ja nao espera pelo jogo."));
+            Step(game, 3, T("Not watching for the game.", "Ja nao espera pelo jogo."));
         }
     }
 }

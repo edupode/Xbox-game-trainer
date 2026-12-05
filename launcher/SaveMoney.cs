@@ -114,14 +114,14 @@ namespace XboxGameTrainer
         public static readonly string[] Who = { "Lucia", "Jason" };
 
         /// The sections of a JSAV: their index entries and texts (latin-1, byte for byte).
-        sealed class Jsav
+        internal sealed class Jsav
         {
             public byte[] Raw;
             public int Count;
             public uint[][] Ents;
         }
 
-        static Jsav Load(byte[] b)
+        internal static Jsav Load(byte[] b)
         {
             var j = new Jsav { Raw = b };
             j.Count = (int)(BitConverter.ToUInt32(b, 8) + BitConverter.ToUInt32(b, 12));
@@ -134,17 +134,17 @@ namespace XboxGameTrainer
             return j;
         }
 
-        static int Section(Jsav j, uint hash)
+        internal static int Section(Jsav j, uint hash)
         {
             for (int i = 0; i < j.Count; i++) if (j.Ents[i][0] == hash) return i;
             throw new SaveException("this save's layout is not one the editor knows");
         }
 
-        static string Text(Jsav j, int i) { return Encoding.GetEncoding(28591).GetString(j.Raw, (int)j.Ents[i][3], (int)j.Ents[i][4]); }
+        internal static string Text(Jsav j, int i) { return Encoding.GetEncoding(28591).GetString(j.Raw, (int)j.Ents[i][3], (int)j.Ents[i][4]); }
 
         /// The JSAV with section `i`'s text replaced: the sections after it move, the index follows, and the padding
         /// after the JSON is what the game writes (a NUL, then up to the next 16-byte boundary, 2 to 17 bytes).
-        static byte[] Replace(Jsav j, int i, string text)
+        internal static byte[] Replace(Jsav j, int i, string text)
         {
             var nb = Encoding.GetEncoding(28591).GetBytes(text);
             int start = (int)j.Ents[i][3], oldLen = (int)j.Ents[i][4], delta = nb.Length - oldLen;
@@ -169,12 +169,12 @@ namespace XboxGameTrainer
             return o;
         }
 
-        sealed class Inv
+        internal sealed class Inv
         {
             public List<JNode> Guid, Parent, Item, Slot, Qty, Parents;
         }
 
-        static List<Inv> Inventories(string text, out JNode root)
+        internal static List<Inv> Inventories(string text, out JNode root)
         {
             int p = 0;
             root = JNode.Parse(text, ref p);
@@ -198,9 +198,9 @@ namespace XboxGameTrainer
             return o;
         }
 
-        static uint U(JNode n) { return (uint)(n.Long() & 0xffffffff); }
+        internal static uint U(JNode n) { return (uint)(n.Long() & 0xffffffff); }
 
-        static JNode Path(JNode n, params string[] keys)
+        internal static JNode Path(JNode n, params string[] keys)
         {
             foreach (var k in keys) { if (n == null) return null; n = n[k]; }
             return n;

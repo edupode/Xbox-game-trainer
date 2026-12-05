@@ -1,8 +1,12 @@
 // Xbox Game Trainer, by edupode: https://github.com/edupode/Xbox-game-trainer (GPL-3.0 with attribution, LICENSE 7(b)).
 //
-// The save editor: a window of the launcher that lists the game's save slots on this PC, shows each character's
-// money (pocket and home stash) and sets it, and takes the whole JSON of a save out to a file and back in, for any
-// other change by hand. A copy of the slot goes to the backups folder before anything is written.
+// The save editor: a window that lists the game's save slots on this PC and changes what is in them: each
+// character's money (pocket and home stash), levels, skills, special meter and consumables, and the health, armour,
+// time of day, relationship and map; and it takes the whole JSON of a save out to a file and back in, for anything
+// else by hand. A copy of the slot goes to the backups folder before anything is written.
+//
+// Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage): the save format and where each value is
+// are as Save Garage found them. This is a modified version, not Save Garage, and NotHGM does not make or support it.
 //
 // The game's save keys are not part of this program: the player downloads the file they are published in (with a
 // click, checked against Save Garage's fingerprint) or loads a copy they have. Nothing of the game is in here.
@@ -15,7 +19,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace XboxGameTrainer
@@ -32,10 +35,11 @@ namespace XboxGameTrainer
         }
 
         /// The folders saves may be in: the engine's own default, what VICTORY_DATA_DIR and Julia's Launcher point at,
-        /// and any folder the player chose.
+        /// any folder the player chose, and one given on the command line.
         public static List<string> Roots()
         {
             var r = new List<string>();
+            if (!string.IsNullOrEmpty(App.SaveDirArg)) r.Add(App.SaveDirArg);
             var env = Environment.GetEnvironmentVariable("VICTORY_DATA_DIR");
             if (!string.IsNullOrEmpty(env)) r.Add(env);
             r.Add(Path.Combine(App.VictoryHome, "data"));
@@ -55,10 +59,16 @@ namespace XboxGameTrainer
         public static List<SaveSlot> Find(IEnumerable<string> roots)
         {
             var found = new List<SaveSlot>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var root in roots)
             {
                 IEnumerable<string> slots;
-                try { slots = Directory.EnumerateDirectories(root, "SARC*", SearchOption.AllDirectories).ToList(); }
+                try
+                {
+                    var l = Directory.EnumerateDirectories(root, "SARC*", SearchOption.AllDirectories).ToList();
+                    if (Path.GetFileName(root).StartsWith("SARC", StringComparison.OrdinalIgnoreCase)) l.Add(root);
+                    slots = l;
+                }
                 catch (Exception) { continue; }
                 foreach (var slot in slots)
                 {
@@ -69,7 +79,7 @@ namespace XboxGameTrainer
                             .Select(d => new { d, n = Num(Path.GetFileName(d).Substring(1)) })
                             .Where(x => x.n >= 0 && File.Exists(Path.Combine(x.d, "0")) && File.Exists(Path.Combine(x.d, "1")))
                             .OrderByDescending(x => x.n).FirstOrDefault();
-                        if (best == null) continue;
+                        if (best == null || !seen.Add(Path.GetFullPath(best.d))) continue;
                         var s = new SaveSlot { Dir = best.d, Root = root, Name = Path.GetFileName(slot).Split('~')[0] };
                         s.When = File.GetLastWriteTime(Path.Combine(best.d, "0"));
                         try
@@ -92,95 +102,158 @@ namespace XboxGameTrainer
         static int Num(string s) { int n; return int.TryParse(s, out n) ? n : -1; }
     }
 
-    sealed class SaveEditorForm : Form
+    sealed class SaveEditorForm : PsForm
     {
         static string KeyFile { get { return Path.Combine(App.Home, "save-keys.txt"); } }
         static string Backups { get { return Path.Combine(App.Home, "save-backups"); } }
+        public const string SaveGarage = "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)";
+        const string SaveGarageSupport = "https://savegarage.dev/support";
 
         SaveKeys keys;
         SaveSlot slot;
         byte[] raw, jsav;
         List<MoneyLine> money = new List<MoneyLine>();
-        readonly List<NumericUpDown> fields = new List<NumericUpDown>();
+        MoreState more = new MoreState();
+        // The other parts of the save; null where that part could not be read (why in `unread`).
+        GrowthState growth;
+        WeaponsState weapons;
+        ItemsState items;
+        VehiclesState cars;
+        ProgressState progress;
+        WorldProgressState world;
+        readonly Dictionary<string, string> unread = new Dictionary<string, string>();
 
-        readonly Label keyState, slotState, note;
-        readonly ListBox slots;
-        readonly Panel moneyPanel;
-        readonly FlatButton getKeys, loadKeys, addFolder, refresh, write, export, import, openBackups;
+        // The controls of the open save, by what they change.
+        readonly List<PsNumber> moneyFields = new List<PsNumber>();
+        // The toggles and numbers of the newer pages, by the key their value is kept under in `asked`.
+        readonly Dictionary<string, PsToggle> toggles = new Dictionary<string, PsToggle>();
+        readonly Dictionary<string, PsNumber> numbers = new Dictionary<string, PsNumber>();
+        readonly PsNumber[][] levelFields = { new PsNumber[3], new PsNumber[3] };
+        readonly PsToggle[] skills = new PsToggle[2], special = new PsToggle[2], consumables = new PsToggle[2];
+        PsNumber health, hour, minute, rel;
+        PsToggle armour, map;
 
-        public SaveEditorForm()
+        PsLabel keyState, status;
+        PsList slots;
+        PsTabs tabs;
+        PsCard page;
+        PsButton getKeys, loadKeys, write, export, import;
+        readonly string startDir;
+
+        public SaveEditorForm() : this(null) { }
+
+        public SaveEditorForm(string dir)
         {
-            Text = App.L("Save editor", "Editor de saves") + " - Xbox Game Trainer " + App.Version + " - by edupode";
-            BackColor = Theme.Back;
-            ForeColor = Theme.Text;
+            startDir = dir;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(720, 640);
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(1120, 760);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            Build();
+            Shown += (s, e) => { LoadKeys(); ListSlots(startDir); };
+        }
 
-            Controls.Add(new Label { Text = App.L("SAVE EDITOR", "EDITOR DE SAVES"), Font = Theme.Ui(18f, FontStyle.Bold), ForeColor = Theme.GreenLight, AutoSize = true, Location = new Point(24, 14) });
-            Controls.Add(new Label
-            {
-                Text = App.L("Close the game first. A copy of the save is kept before every change.", "Fecha o jogo primeiro. Antes de cada mudanca fica uma copia do save."),
-                Font = Theme.Ui(9.5f), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(27, 50)
-            });
+        void Build()
+        {
+            SuspendLayout();
+            Controls.Clear();
+            Text = App.L("Save editor", "Editor de saves") + " - Xbox Game Trainer " + App.Version + " - by edupode";
 
-            // 1. The keys.
-            keyState = new Label { Font = Theme.Ui(9.5f), ForeColor = Theme.Text, AutoSize = false, Width = 672, Height = 36, Location = new Point(24, 80) };
-            getKeys = new FlatButton(App.L("Download the key file", "Descarregar o ficheiro das chaves"), true) { Location = new Point(24, 118), Width = 260 };
-            loadKeys = new FlatButton(App.L("Load a key file...", "Carregar um ficheiro de chaves..."), false) { Location = new Point(294, 118), Width = 220 };
+            Controls.Add(new PsLabel(App.L("Save editor", "Editor de saves"), Ps.Light(26f), Ps.Text) { Location = new Point(36, 22) });
+            Controls.Add(new PsLabel(App.L("Close the game first. A copy of the save is kept before every change.", "Fecha o jogo primeiro. Antes de cada mudança fica uma cópia do save."), Ps.Ui(10f), Ps.Muted) { Location = new Point(40, 72) });
+
+            // The language, top right.
+            var en = new PsButton("English", !App.Pt) { Width = 104, Height = 36, Font = Ps.Semi(9f), Location = new Point(ClientSize.Width - 252, 26) };
+            var pt = new PsButton("Português", App.Pt) { Width = 112, Height = 36, Font = Ps.Semi(9f), Location = new Point(ClientSize.Width - 144, 26) };
+            en.Click += (s, e) => Language(false);
+            pt.Click += (s, e) => Language(true);
+            Controls.Add(en); Controls.Add(pt);
+
+            // The keys (a line when ready, a card with two buttons when not).
+            keyState = new PsLabel("", Ps.Ui(9.5f), Ps.Muted) { AutoSize = false, Location = new Point(40, 100), Size = new Size(1040, 22) };
+            getKeys = new PsButton(App.L("Download the key file", "Descarregar o ficheiro das chaves"), true) { Location = new Point(40, 124) };
+            getKeys.Width = getKeys.Fit(240);
+            loadKeys = new PsButton(App.L("Load a key file...", "Carregar um ficheiro de chaves..."), false) { Location = new Point(48 + getKeys.Width, 124) };
+            loadKeys.Width = loadKeys.Fit(200);
             getKeys.Click += (s, e) => DownloadKeys();
             loadKeys.Click += (s, e) => PickKeys();
             Controls.AddRange(new Control[] { keyState, getKeys, loadKeys });
 
-            // 2. The slots.
-            slots = new ListBox { Location = new Point(24, 170), Width = 672, Height = 124, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Ui(9.5f), IntegralHeight = false };
+            // The saves, on the left.
+            Controls.Add(new PsLabel(App.L("Saves", "Saves"), Ps.Semi(13f), Ps.Text) { Location = new Point(38, 172) });
+            slots = new PsList { Location = new Point(40, 206), Size = new Size(340, 420) };
+            slots.Line1 = o => { var s = (SaveSlot)o; return s.Name + "   " + (s.Title ?? ""); };
+            slots.Line2 = o => { var s = (SaveSlot)o; return s.When.ToString("yyyy-MM-dd  HH:mm") + "   " + s.Root; };
             slots.SelectedIndexChanged += (s, e) => Open(slots.SelectedItem as SaveSlot);
-            refresh = new FlatButton(App.L("Look again", "Procurar outra vez"), false) { Location = new Point(24, 300), Width = 180 };
-            addFolder = new FlatButton(App.L("Saves in another folder...", "Saves noutra pasta..."), false) { Location = new Point(214, 300), Width = 220 };
-            refresh.Click += (s, e) => ListSlots();
-            addFolder.Click += (s, e) => PickFolder();
-            slotState = new Label { Font = Theme.Ui(9f), ForeColor = Theme.Muted, AutoSize = false, Width = 672, Height = 20, Location = new Point(24, 346) };
-            Controls.AddRange(new Control[] { slots, refresh, addFolder, slotState });
+            var again = new PsButton(App.L("Look again", "Procurar outra vez"), false) { Location = new Point(36, 636) };
+            again.Width = again.Fit(150);
+            var folder = new PsButton(App.L("Another folder...", "Outra pasta..."), false) { Location = new Point(44 + again.Width, 636) };
+            folder.Width = folder.Fit(150);
+            again.Click += (s, e) => ListSlots(slot != null ? slot.Dir : null);
+            folder.Click += (s, e) => PickFolder();
+            Controls.AddRange(new Control[] { slots, again, folder });
 
-            // 3. The money.
-            moneyPanel = new Panel { Location = new Point(24, 370), Width = 672, Height = 136, BackColor = Theme.Card };
-            Controls.Add(moneyPanel);
-            note = new Label
-            {
-                Text = App.L("Over $20,000 a character: start the game with the trainer on, or the game cuts it back when the save loads.",
-                             "Mais de $20.000 por personagem: abre o jogo com o trainer ligado, senao o jogo corta-o ao carregar o save."),
-                Font = Theme.Ui(9f), ForeColor = Theme.Amber, AutoSize = false, Width = 672, Height = 20, Location = new Point(24, 512)
-            };
-            Controls.Add(note);
+            // What is in the chosen save, on the right, by tab.
+            tabs = new PsTabs { Location = new Point(410, 166), Width = 690, Font = Ps.Ui(11f) };
+            tabs.Items = new[] { App.L("Money", "Dinheiro"), "Lucia", "Jason", App.L("Weapons", "Armas"), App.L("Wardrobe", "Roupa"),
+                                 App.L("Cars", "Carros"), App.L("Progress", "Progresso"), App.L("World", "Mundo") };
+            tabs.Picked += (s, e) => ShowPage();
+            page = new PsCard { Location = new Point(410, 214), Size = new Size(670, 412) };
+            Controls.Add(tabs); Controls.Add(page);
 
-            // 4. What to do with it.
-            write = new FlatButton(App.L("Save the changes", "Gravar as mudancas"), true) { Location = new Point(24, 540), Width = 200 };
-            export = new FlatButton(App.L("Export JSON...", "Exportar JSON..."), false) { Location = new Point(234, 540), Width = 150 };
-            import = new FlatButton(App.L("Import JSON...", "Importar JSON..."), false) { Location = new Point(394, 540), Width = 150 };
-            openBackups = new FlatButton(App.L("Backups", "Copias"), false) { Location = new Point(554, 540), Width = 142 };
-            write.Click += (s, e) => WriteMoney();
+            write = new PsButton(App.L("Save the changes", "Gravar as mudanças"), true) { Location = new Point(406, 636) };
+            write.Width = write.Fit(200);
+            export = new PsButton(App.L("Export JSON...", "Exportar JSON..."), false) { Location = new Point(414 + write.Width, 636) };
+            export.Width = export.Fit(140);
+            import = new PsButton(App.L("Import JSON...", "Importar JSON..."), false) { Location = new Point(export.Right + 8, 636) };
+            import.Width = import.Fit(140);
+            var copies = new PsButton(App.L("Backups", "Cópias"), false) { Location = new Point(import.Right + 8, 636) };
+            copies.Width = copies.Fit(110);
+            write.Click += (s, e) => WriteAll();
             export.Click += (s, e) => ExportJson();
             import.Click += (s, e) => ImportJson();
-            openBackups.Click += (s, e) => { Directory.CreateDirectory(Backups); Launch(Backups); };
-            Controls.AddRange(new Control[] { write, export, import, openBackups });
+            copies.Click += (s, e) => { Directory.CreateDirectory(Backups); Launch(Backups); };
+            Controls.AddRange(new Control[] { write, export, import, copies });
 
+            status = new PsLabel("", Ps.Ui(9f), Ps.Muted) { AutoSize = false, Location = new Point(40, 688), Size = new Size(1040, 20) };
+            Controls.Add(status);
+
+            // The credits: the trainer's, and Save Garage's line as its licence asks, unchanged and with its link.
+            var modified = App.L(" (a modified version, not the official Save Garage). Support it: ", " (uma versão modificada, não o Save Garage oficial). Apoia-o: ");
             var credit = new LinkLabel
             {
-                Text = App.L("Save format as found by Save Garage (NotHGM) and alfizari. ", "Formato dos saves como o Save Garage (NotHGM) e o alfizari o descobriram. ") + App.Credits,
-                Font = Theme.Ui(8f), LinkColor = Theme.GreenLight, ActiveLinkColor = Theme.Text, ForeColor = Theme.Muted, AutoSize = false, Width = 672, Height = 34, Location = new Point(24, 594)
+                Text = SaveGarage + modified + SaveGarageSupport + "   ·   " + App.Credits,
+                Font = Ps.Ui(8f), LinkColor = Ps.BlueLight, ActiveLinkColor = Ps.Text, ForeColor = Ps.Faint, BackColor = Color.Transparent,
+                AutoSize = false, Location = new Point(40, 716), Size = new Size(1050, 36), UseMnemonic = false,
             };
-            credit.LinkArea = new LinkArea(credit.Text.Length - App.Page.Length, App.Page.Length);
-            credit.LinkClicked += (s, e) => Launch(App.Page);
+            credit.Links.Clear();
+            foreach (var url in new[] { "https://github.com/NotHGM/save-garage", SaveGarageSupport, App.Page })
+            {
+                int at = credit.Text.IndexOf(url, StringComparison.Ordinal);
+                if (at >= 0) credit.Links.Add(at, url.Length, url);
+            }
+            credit.LinkClicked += (s, e) => Launch((string)e.Link.LinkData);
             Controls.Add(credit);
+            ResumeLayout();
+        }
 
-            Shown += (s, e) => { LoadKeys(); ListSlots(); };
+        void Language(bool pt)
+        {
+            if (App.Pt == pt) return;
+            App.Pt = pt;
+            App.Set("lang", pt ? "pt" : "en");
+            var dir = slot != null ? slot.Dir : startDir;
+            int tab = tabs != null ? tabs.Selected : 0;
+            Build();
+            ShowKeys();
+            ListSlots(dir);
+            tabs.Selected = tab;
         }
 
         static void Launch(string what) { try { System.Diagnostics.Process.Start(what); } catch (Exception) { } }
 
-        void Say(string text, bool bad) { slotState.Text = text; slotState.ForeColor = bad ? Theme.Red : Theme.Muted; }
+        void Say(string text, bool bad) { status.Text = text; status.ForeColor = bad ? Ps.Bad : Ps.Muted; }
 
         // ---- keys ----
 
@@ -192,11 +265,11 @@ namespace XboxGameTrainer
 
         void ShowKeys()
         {
-            keyState.ForeColor = keys != null ? Theme.GreenLight : Theme.Amber;
+            keyState.ForeColor = keys != null ? Ps.Good : Ps.Warn;
             keyState.Text = keys != null
-                ? App.L("Save keys: ready.", "Chaves dos saves: prontas.")
-                : App.L("The save keys are not part of this program. Download the file they are published in (from alfizari's GTA-6-Save-decrypt on GitHub, checked before use) or load one you have.",
-                        "As chaves dos saves nao vem com este programa. Descarrega o ficheiro onde estao publicadas (do GTA-6-Save-decrypt do alfizari no GitHub, verificado antes de usar) ou carrega um que tenhas.");
+                ? App.L("Save keys ready.", "Chaves dos saves prontas.")
+                : App.L("The save keys are not part of this program. Download the file they are published in (alfizari's GTA-6-Save-decrypt on GitHub, checked before use) or load one you have.",
+                        "As chaves dos saves não vêm com este programa. Descarrega o ficheiro onde estão publicadas (o GTA-6-Save-decrypt do alfizari no GitHub, verificado antes de usar) ou carrega um que tenhas.");
             getKeys.Visible = loadKeys.Visible = keys == null;
             if (slot != null && jsav == null && keys != null) Open(slot);
         }
@@ -206,7 +279,7 @@ namespace XboxGameTrainer
             var k = SaveKeys.Parse(text);
             if (k == null)
             {
-                MessageBox.Show(this, App.L("That file does not have the game's save keys in it.", "Esse ficheiro nao tem as chaves dos saves do jogo.") + "\r\n" + from, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, App.L("That file does not have the game's save keys in it.", "Esse ficheiro não tem as chaves dos saves do jogo.") + "\r\n" + from, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             keys = k;
@@ -230,7 +303,7 @@ namespace XboxGameTrainer
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, App.L("Could not download it: ", "Nao deu para descarregar: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, App.L("Could not download it: ", "Não deu para descarregar: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally { Cursor = Cursors.Default; }
         }
@@ -247,16 +320,27 @@ namespace XboxGameTrainer
 
         // ---- slots ----
 
-        void ListSlots()
+        /// The slots found; the one in (or under) `pick` chosen, if any.
+        void ListSlots(string pick)
         {
             slots.Items.Clear();
             var roots = SaveSlot.Roots();
             foreach (var s in SaveSlot.Find(roots)) slots.Items.Add(s);
+            raw = jsav = null; slot = null;
             Say(slots.Items.Count == 0
                 ? App.L("No saves found in: ", "Nenhum save em: ") + (roots.Count == 0 ? App.L("(no game folders yet)", "(ainda sem pastas do jogo)") : string.Join("; ", roots))
                 : slots.Items.Count + App.L(" saves. Pick one.", " saves. Escolhe um."), slots.Items.Count == 0);
-            raw = jsav = null; slot = null;
-            ShowMoney();
+            ShowPage();
+            if (!string.IsNullOrEmpty(pick))
+            {
+                var full = Path.GetFullPath(pick).TrimEnd('\\');
+                for (int i = 0; i < slots.Items.Count; i++)
+                {
+                    var s = (SaveSlot)slots.Items[i];
+                    var d = Path.GetFullPath(s.Dir);
+                    if (d.StartsWith(full, StringComparison.OrdinalIgnoreCase) || full.StartsWith(Path.GetDirectoryName(d), StringComparison.OrdinalIgnoreCase)) { slots.SelectedIndex = i; break; }
+                }
+            }
         }
 
         void PickFolder()
@@ -267,55 +351,362 @@ namespace XboxGameTrainer
                 var mine = (App.Get("save_dirs") ?? "").Split('|').Where(s => s.Length > 0).ToList();
                 if (!mine.Contains(d.SelectedPath, StringComparer.OrdinalIgnoreCase)) mine.Add(d.SelectedPath);
                 App.Set("save_dirs", string.Join("|", mine));
-                ListSlots();
+                ListSlots(d.SelectedPath);
             }
         }
 
         void Open(SaveSlot s)
         {
-            slot = s; raw = jsav = null; money = new List<MoneyLine>();
-            if (s == null) { ShowMoney(); return; }
+            Drop(); asked.Clear();
+            slot = s; raw = jsav = null; money = new List<MoneyLine>(); more = new MoreState();
+            growth = null; weapons = null; items = null; cars = null; progress = null; world = null; unread.Clear();
+            if (s == null) { ShowPage(); return; }
             try
             {
                 raw = File.ReadAllBytes(Path.Combine(s.Dir, "0"));
-                if (keys == null) { Say(App.L("Get the save keys first (above).", "Primeiro as chaves dos saves (em cima)."), true); ShowMoney(); return; }
+                if (keys == null) { Say(App.L("Get the save keys first (above).", "Primeiro as chaves dos saves (em cima)."), true); ShowPage(); return; }
                 jsav = SaveCodec.Decode(raw, keys);
-                money = SaveMoney.Read(jsav);
+                ReadAll();
                 Say(s.Dir, false);
             }
-            catch (Exception ex) { jsav = null; Say(App.L("Could not read this save: ", "Nao deu para ler este save: ") + ex.Message, true); }
-            ShowMoney();
+            catch (Exception ex) { jsav = null; Say(App.L("Could not read this save: ", "Não deu para ler este save: ") + ex.Message, true); }
+            ShowPage();
         }
 
-        void ShowMoney()
+        /// Every part of the open save read again. Money and the basic options must read; a part that does not is left
+        /// out (its page says why) and the rest still work.
+        void ReadAll()
         {
-            moneyPanel.Controls.Clear();
-            fields.Clear();
+            money = SaveMoney.Read(jsav);
+            more = SaveMore.Read(jsav);
+            unread.Clear();
+            growth = Part("growth", () => SaveGrowth.Read(jsav));
+            weapons = Part("weapons", () => SaveWeapons.Read(jsav));
+            items = Part("items", () => SaveItems.Read(jsav));
+            cars = Part("cars", () => SaveVehicles.Read(jsav));
+            progress = Part("progress", () => SaveProgress.Read(jsav));
+            world = Part("world", () => SaveWorldProgress.Read(jsav));
+        }
+
+        T Part<T>(string name, Func<T> read) where T : class
+        {
+            try { return read(); }
+            catch (Exception ex) { unread[name] = ex.Message; return null; }
+        }
+
+        // ---- the page of the chosen tab ----
+
+        int rowY;
+
+        /// A line of the page: what it is (and a muted note under it), and its control on the right.
+        void Row(string what, string note, Control c)
+        {
+            page.Controls.Add(new PsLabel(what, Ps.Ui(11f), Ps.Text) { Location = new Point(24, rowY + (note == null ? 9 : 2)) });
+            if (note != null) page.Controls.Add(new PsLabel(note, Ps.Ui(8.5f), Ps.Muted) { AutoSize = false, Location = new Point(25, rowY + 25), Size = new Size(430, 18) });
+            if (c != null)
+            {
+                c.Location = new Point(page.Width - 24 - c.Width, rowY + (c is PsToggle ? 8 : 6));
+                page.Controls.Add(c);
+            }
+            rowY += 48;
+        }
+
+        void Note(string text, Color color)
+        {
+            page.Controls.Add(new PsLabel(text, Ps.Ui(9f), color) { AutoSize = false, Location = new Point(24, rowY + 4), Size = new Size(page.Width - 48, 40) });
+            rowY += 44;
+        }
+
+        /// The page's controls let go of (their values not kept).
+        void Drop()
+        {
+            moneyFields.Clear();
+            levelFields[0] = new PsNumber[3]; levelFields[1] = new PsNumber[3];
+            skills[0] = skills[1] = special[0] = special[1] = consumables[0] = consumables[1] = null;
+            health = hour = minute = rel = null; armour = map = null;
+            toggles.Clear(); numbers.Clear();
+        }
+
+        /// What the user asked for on another visit of a tab, or what the save holds.
+        T Was<T>(string k, T save) { var v = Asked(k); return v is T ? (T)v : save; }
+
+        void ShowPage()
+        {
+            Keep();
+            page.SuspendLayout();
+            page.Controls.Clear();
+            Drop();
             bool open = jsav != null;
             write.Enabled = export.Enabled = import.Enabled = open;
+            rowY = 18;
             if (!open)
             {
-                moneyPanel.Controls.Add(new Label { Text = App.L("Pick a save to see its money.", "Escolhe um save para ver o dinheiro."), Font = Theme.Ui(9.5f), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(14, 14) });
+                Note(App.L("Pick a save on the left.", "Escolhe um save à esquerda."), Ps.Muted);
+                page.ResumeLayout();
                 return;
             }
-            int y = 12;
+            int t = tabs.Selected;
+            if (t == 0) MoneyPage();
+            else if (t == 1 || t == 2) CharacterPage(t - 1);
+            else if (t == 3) WeaponsPage();
+            else if (t == 4) WardrobePage();
+            else if (t == 5) CarsPage();
+            else if (t == 6) ProgressPage();
+            else WorldPage();
+            page.ResumeLayout();
+        }
+
+        // ---- the newer pages' building blocks ----
+
+        /// A toggle kept under `key` (on again if it was turned on before the tab changed).
+        PsToggle Toggle(string key, bool can)
+        {
+            var t = new PsToggle { Enabled = can, On = can && Was(key, false) };
+            toggles[key] = t;
+            return t;
+        }
+
+        /// A number kept under `key`, from what the save holds.
+        PsNumber Number(string key, int min, int max, int save, bool can)
+        {
+            var n = new PsNumber(min, max, can ? Was(key, save) : Math.Max(min, save)) { Width = 64, Enabled = can, Tag = save };
+            numbers[key] = n;
+            return n;
+        }
+
+        /// "Lucia" and "Jason" over the two columns of the pair rows below.
+        void Columns()
+        {
+            page.Controls.Add(new PsLabel("Lucia", Ps.Semi(9.5f), Ps.Muted) { Location = new Point(page.Width - 24 - 52 - 120 + 6, rowY) });
+            page.Controls.Add(new PsLabel("Jason", Ps.Semi(9.5f), Ps.Muted) { Location = new Point(page.Width - 24 - 52 + 4, rowY) });
+            rowY += 26;
+        }
+
+        /// A line with one toggle per character: Lucia's in the left column, Jason's in the right.
+        void Pair(string what, string note, string key, Func<int, bool> can)
+        {
+            Row(what, note, null);
+            rowY -= 48;
+            for (int c = 0; c < 2; c++)
+            {
+                var t = Toggle(key + c, can(c));
+                t.Location = new Point(page.Width - 24 - t.Width - (c == 0 ? 120 : 0), rowY + 8);
+                page.Controls.Add(t);
+            }
+            rowY += 48;
+        }
+
+        int halfAt;  // 0: the next Half goes on the left, 1: on the right
+
+        /// Half a line: what it is, a note, its toggle; two of them make a line.
+        void Half(string what, string note, string key, bool can)
+        {
+            int x = halfAt == 0 ? 24 : page.Width / 2 + 12, w = page.Width / 2 - 36;
+            page.Controls.Add(new PsLabel(what, Ps.Ui(10.5f), Ps.Text) { AutoSize = false, Location = new Point(x, rowY + 2), Size = new Size(w - 60, 22) });
+            if (note != null) page.Controls.Add(new PsLabel(note, Ps.Ui(8f), Ps.Muted) { AutoSize = false, Location = new Point(x + 1, rowY + 25), Size = new Size(w - 60, 18) });
+            var t = Toggle(key, can);
+            t.Location = new Point(x + w - t.Width, rowY + 8);
+            page.Controls.Add(t);
+            if (halfAt == 1) rowY += 48;
+            halfAt ^= 1;
+        }
+
+        /// Why a part of the save can't be changed here, when it could not be read.
+        bool Unread(string part)
+        {
+            string why;
+            if (!unread.TryGetValue(part, out why)) return false;
+            Note(App.L("This part of the save could not be read, so it can't be changed here: ", "Esta parte do save não deu para ler, por isso não se muda aqui: ") + why, Ps.Warn);
+            return true;
+        }
+
+        static string Of(int have, int all) { return have < 0 || all < 0 ? "?" : have + "/" + all; }
+
+        static string Both(Func<int, string> each) { return "Lucia " + each(0) + "  ·  Jason " + each(1); }
+
+        // ---- weapons, wardrobe, cars, progress ----
+
+        void WeaponsPage()
+        {
+            if (Unread("weapons")) return;
+            var w = weapons;
+            Columns();
+            Pair(App.L("Fill the ammo", "Encher a munição"), App.L("every ammo they carry, to a full load", "toda a munição que levam, até à carga cheia"),
+                 "w.fill", c => w.Ammo[c].Any(a => a.Full > 0 && a.Qty >= 0 && a.Qty < a.Full));
+            Pair(App.L("Add the ammo types they lack", "Juntar os tipos de munição que faltam"),
+                 Both(c => w.Ammo[c].Count(a => a.CanAdd).ToString()) + App.L(" missing", " em falta"),
+                 "w.ammo", c => w.Ammo[c].Any(a => a.CanAdd));
+            Pair(App.L("Add every gun", "Juntar todas as armas"),
+                 Both(c => w.Problem[c] != null ? "-" : w.Guns[c].Count(g => g.Group == "verified" && g.State == "can_add").ToString()) + App.L(" to add (checked recipes)", " por juntar (receitas verificadas)"),
+                 "w.guns", c => w.Problem[c] == null && w.Guns[c].Any(g => g.Group == "verified" && g.State == "can_add"));
+            Pair(App.L("Every finish", "Todos os acabamentos"), App.L("the finishes seen in game saves, under the guns they have", "os acabamentos vistos em saves do jogo, nas armas que têm"),
+                 "w.fin", c => w.Problem[c] == null && w.Finishes[c] > 0);
+            Pair(App.L("Every extra part", "Todas as peças extra"), App.L("scopes, grips, magazines... under each gun", "miras, punhos, carregadores... em cada arma"),
+                 "w.parts", c => w.Problem[c] == null && w.Parts[c] > 0);
+            Row(App.L("Owned variants made usable", "Variantes que já tens tornadas usáveis"),
+                w.UnlockProblem != null ? w.UnlockProblem : w.VariantsLocked <= 0 ? App.L("none locked in this save", "nenhuma bloqueada neste save") : w.VariantsLocked + App.L(" locked", " bloqueadas"),
+                Toggle("w.variants", w.UnlockProblem == null && w.VariantsLocked > 0));
+            Note(App.L("Guns come with their compendium entries, as the game gives them. Inventory now: ", "As armas vêm com as entradas do compêndio, como o jogo as dá. Inventário agora: ")
+                 + Both(c => w.Items[c] < 0 ? "?" : w.Items[c].ToString()) + App.L(" entries.", " entradas."), Ps.Muted);
+        }
+
+        void WardrobePage()
+        {
+            if (Unread("items")) return;
+            var s = items;
+            Columns();
+            Pair(App.L("Every piece of clothing", "Toda a roupa"),
+                 Both(c => Of(s.WardrobeOwned[c], s.WardrobeTotal[c])) + App.L(" now", " agora"),
+                 "i.clothes", c => s.Problem[c] == null && s.WardrobeOwned[c] >= 0 && s.WardrobeOwned[c] < s.WardrobeTotal[c]);
+            Pair(App.L("The saved outfits", "As roupas guardadas"),
+                 Both(c => s.Outfits[c].Count(o => o.State == "has") + "/" + s.Outfits[c].Count) + App.L(", into empty outfit slots", ", nos espaços de roupa vazios"),
+                 "i.outfits", c => s.OutfitsProblem[c] == null && s.Outfits[c].Any(o => o.State == "add"));
+            Note(App.L("Clothing: only pieces the game itself has written in a save are added. The outfits are experimental (Save Garage marks them so); a copy of the save is kept before every change.",
+                       "Roupa: só se juntam peças que o próprio jogo já gravou num save. As roupas guardadas são experimentais (o Save Garage marca-as assim); antes de cada mudança fica uma cópia do save."), Ps.Warn);
+        }
+
+        void CarsPage()
+        {
+            if (Unread("cars")) return;
+            var v = cars;
+            if (v.Problem != null) { Note(v.Problem, Ps.Warn); return; }
+            var list = v.Cars.Select(c => c.Label + (c.PropertyLabel != null ? " (" + c.PropertyLabel + ")" : "")).ToList();
+            Note(v.Cars.Count + App.L(" vehicles: ", " veículos: ") + (list.Count == 0 ? "-" : string.Join(", ", list.Take(8)) + (list.Count > 8 ? ", ..." : "")), Ps.Muted);
+            int give = v.Properties.Count(p => p.CanGive);
+            Row(App.L("Every garage", "Todas as garagens"),
+                give == 0 ? App.L("the save owns them all", "o save já as tem todas") : give + App.L(" not owned yet; their spots then take cars", " ainda por ter; os lugares passam a levar carros"),
+                Toggle("v.give", give > 0));
+            int up = v.Cars.Count(c => c.UpgradeEdit && c.CanAdd.Count > 0);
+            Row(App.L("Turbo, transmission and nitrous", "Turbo, caixa e nitro"),
+                up == 0 ? App.L("no parked car can take one", "nenhum carro estacionado pode levar") : up + App.L(" parked cars can take them", " carros estacionados podem levar"),
+                Toggle("v.upgrade", up > 0));
+            Note(App.L("Free garage spots: ", "Lugares livres nas garagens: ") + Math.Max(0, v.FreeSpots) + App.L(". Cars only upgrade where they are parked in a garage.", ". Os carros só melhoram estacionados numa garagem."), Ps.Muted);
+        }
+
+        void ProgressPage()
+        {
+            var p = progress; var w = world;
+            if (p == null && w == null) { Unread("progress"); Unread("world"); return; }
+            double overall = p != null ? p.Overall : w.Overall;
+            Note(App.L("100% completion now: ", "100% de conclusão agora: ") + (overall < 0 ? "?" : overall.ToString("0.#", CultureInfo.CurrentCulture) + " %")
+                 + App.L(". The story missions are not set here.", ". As missões da história não se mudam aqui."), Ps.Muted);
+            halfAt = 0;
+            bool hp = p != null, hw = w != null;
+            Half(App.L("Challenges", "Desafios"), hp ? Of(p.ChallengesDone, 80) : "-", "p.challenges", hp && p.Challenges.Any(c => c.Done < c.Of));
+            Half(App.L("Profile awards", "Prémios do perfil"), hp ? Of(p.AwardsDone, p.AwardsOf) : "-", "p.awards", hp && p.AwardsDone >= 0 && p.AwardsDone < p.AwardsOf);
+            Half(App.L("Stunts", "Acrobacias"), hp ? string.Join(" · ", p.Stunts.Select(s => s.Done + "/" + s.Count)) : "-", "p.stunts", hp && p.Stunts.Any(s => s.Done < s.Count));
+            Half(App.L("Meditation spots", "Locais de meditação"), hp ? Of(p.MeditationDone, p.MeditationSpots) : "-", "p.meditation", hp && p.MeditationDone >= 0 && p.MeditationDone < p.MeditationSpots);
+            Half(App.L("Activities (checked ones)", "Atividades (as verificadas)"), App.L("video games, shooting ranges", "jogos de vídeo, carreiras de tiro"), "p.activities", hp && Activities(p).Any());
+            Half(App.L("The 62 cheats", "Os 62 cheats"), hp ? Of(p.CheatsUnlocked, 62) + App.L(" unlocked", " desbloqueados") : "-", "p.cheats", hp && p.CheatsUnlocked >= 0 && p.CheatsUnlocked < 62);
+            Half(App.L("Cheats before the story ends", "Cheats antes do fim da história"), App.L("the story's own marker", "o marcador da própria história"), "p.early", hp && p.CheatsStoryFlag == 0);
+            Half(App.L("Collectibles", "Colecionáveis"), hw ? string.Join(" · ", Collectibles(w).Select(c => c.Found + "/" + c.Total)) : "-", "g.collect", hw && Collectibles(w).Any(c => c.Found < c.Total));
+            Half(App.L("Map places", "Locais do mapa"), hw ? Of(w.Places.Count(x => x.State == "complete"), w.Places.Count) : "-", "g.places", hw && w.Places.Any(x => x.State != "complete"));
+            Half(App.L("Robberies", "Assaltos"), hw ? Of(w.RobberyFullyHit, w.RobberyLocations) : "-", "g.robberies", hw && w.RobberyLocations > 0 && w.RobberyFullyHit < w.RobberyLocations);
+            Half(App.L("Basketball hoops", "Cestos de basquetebol"), hw ? (w.HoopsLine < 0 ? "?" : w.HoopsLine + "/90") : "-", "g.hoops", hw && w.HoopsFound >= 0 && w.HoopsLine < 90);
+            Half(App.L("Gym memberships", "Ginásios"), hw ? Of(w.Gyms.Count(g => g.Owned), w.Gyms.Count) : "-", "g.gyms", hw && w.Gyms.Any(g => !g.Owned && g.Confirmed));
+            Half(App.L("Animals (compendium)", "Animais (compêndio)"), hw ? Of(w.AnimalsDiscovered, w.AnimalsTotal) : "-", "g.animals", hw && w.AnimalsTotal > 0 && w.AnimalsDiscovered < w.AnimalsTotal);
+            Half(App.L("Weapons (compendium)", "Armas (compêndio)"), hw ? Of(w.WeaponsDiscovered, w.WeaponsTotal) : "-", "g.weapons", hw && w.WeaponsTotal > 0 && w.WeaponsDiscovered < w.WeaponsTotal);
+        }
+
+        /// The activity lines a full set is offered for, as checked on game-written saves.
+        static IEnumerable<int> Activities(ProgressState p)
+        {
+            for (int i = 0; i < SaveProgress.ActivityKeys.Length; i++)
+            {
+                var a = p.Activities.FirstOrDefault(x => x.Key == SaveProgress.ActivityKeys[i]);
+                if (a != null && a.FullOffered && a.Confidence == "verified" && a.Percent < 100) yield return i;
+            }
+        }
+
+        /// The collectible kinds the editor writes (the experimental sets left out).
+        static List<WorldProgressCount> Collectibles(WorldProgressState w)
+        {
+            return w.Collectibles.Where(c => SaveWorldProgress.CollectibleKeys.Contains(c.Key) && !SaveWorldProgress.CollectibleExperimental.Contains(c.Key) && c.Total > 0).ToList();
+        }
+
+        void MoneyPage()
+        {
             foreach (var m in money)
             {
-                var what = SaveMoney.Who[m.Inventory] + " - " + (m.Kind == "pocket" ? App.L("cash in the pocket", "dinheiro no bolso") : App.L("stash at home", "guardado em casa"));
-                moneyPanel.Controls.Add(new Label { Text = what, Font = Theme.Ui(10f, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = false, Width = 300, Height = 24, Location = new Point(14, y + 4) });
-                var f = new NumericUpDown
-                {
-                    Minimum = 0, Maximum = 50000000, Value = Math.Min(50000000, Math.Max(0, m.Value)), ThousandsSeparator = true,
-                    Width = 180, Location = new Point(320, y), Font = Theme.Ui(10f), Tag = m, Enabled = m.Rows > 0,
-                };
-                fields.Add(f);
-                moneyPanel.Controls.Add(f);
-                if (m.Rows == 0)
-                    moneyPanel.Controls.Add(new Label { Text = App.L("none in this save yet", "ainda nao ha neste save"), Font = Theme.Ui(8.5f), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(510, y + 6) });
-                y += 30;
+                var f = new PsNumber(0, 50000000, Was("money" + m.Inventory + m.Kind, m.Value)) { ThousandsSeparator = true, Width = 190, Tag = m, Enabled = m.Rows > 0 };
+                moneyFields.Add(f);
+                Row(SaveMoney.Who[m.Inventory] + " · " + (m.Kind == "pocket" ? App.L("cash in the pocket", "dinheiro no bolso") : App.L("stash at home", "guardado em casa")),
+                    m.Rows == 0 ? App.L("none in this save yet: get some cash in the game first", "ainda não há neste save: apanha dinheiro no jogo primeiro") : null, f);
             }
-            if (money.Count == 0)
-                moneyPanel.Controls.Add(new Label { Text = App.L("No money found in this save. Export JSON to change it by hand.", "Nenhum dinheiro neste save. Exporta o JSON para mudar a mao."), Font = Theme.Ui(9.5f), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(14, 14) });
+            if (money.Count == 0) Note(App.L("No money found in this save. Export the JSON to change it by hand.", "Nenhum dinheiro neste save. Exporta o JSON para mudar à mão."), Ps.Muted);
+            Note(App.L("Up to $50,000,000 a box. Over $20,000 a character: start the game with the trainer on, or the game cuts it back when the save loads.",
+                       "Até $50.000.000 por caixa. Mais de $20.000 por personagem: abre o jogo com o trainer ligado, senão o jogo corta-o ao carregar o save."), Ps.Warn);
+        }
+
+        void CharacterPage(int c)
+        {
+            var lv = more.Levels[c];
+            // The three levels on one line: strength, cardio, focus.
+            Row(App.L("Levels", "Níveis"), lv == null ? App.L("not where the editor expects them in this save", "não estão onde o editor espera neste save")
+                : App.L("strength 1-5, cardio 1-4, focus 1-4", "força 1-5, cardio 1-4, foco 1-4"), null);
+            for (int a = 2; a >= 0; a--)
+            {
+                int top = SaveMore.LevelMax[a] + 1;
+                var mine = Asked("levels" + c) as int[];
+                var f = new PsNumber(1, top, mine != null ? mine[a] + 1 : lv != null ? lv[a] + 1 : 1) { Width = 64, Enabled = lv != null };
+                f.Location = new Point(page.Width - 24 - 64 - (2 - a) * 72, rowY - 48 + 6);
+                page.Controls.Add(f);
+                f.BringToFront();   // over the row's note
+                levelFields[c][a] = f;
+            }
+
+            // The capacity bars (their length): health, stamina, melee stamina, focus, 0 to 100.
+            var g = growth;
+            bool canGrow = g != null && g.Problem == null;
+            Row(App.L("Bars: health, stamina, melee, focus", "Barras: vida, fôlego, luta, foco"),
+                g == null ? App.L("not readable in this save", "não deu para ler neste save") : g.Problem ?? App.L("their length, 0 to 100", "o comprimento, 0 a 100"), null);
+            for (int k = 3; k >= 0; k--)
+            {
+                int now = g != null ? g.Value[c][k] : -1;
+                var n = Number("cap" + c + k, 0, SaveGrowth.Max, Math.Max(0, now), canGrow && now >= 0);
+                n.Location = new Point(page.Width - 24 - 64 - (3 - k) * 72, rowY - 48 + 6);
+                page.Controls.Add(n);
+                n.BringToFront();
+            }
+
+            skills[c] = new PsToggle { Enabled = more.Skills[c] >= 0 && more.Skills[c] < 99, On = Was("skills" + c, false) };
+            Row(App.L("Skills to 99", "Skills a 99"), more.Skills[c] < 0 ? App.L("not found in this save", "não encontradas neste save")
+                : App.L("lowest now: ", "a mais baixa agora: ") + more.Skills[c], skills[c]);
+            special[c] = new PsToggle { Enabled = more.Special[c] >= 0 && more.Special[c] < 100, On = Was("special" + c, false) };
+            Row(App.L("Special meter to 100", "Medidor especial a 100"), more.Special[c] < 0 ? App.L("not found in this save", "não encontrado neste save")
+                : App.L("now: ", "agora: ") + more.Special[c], special[c]);
+            var carried = more.Carried[c];
+            consumables[c] = new PsToggle { Enabled = carried.Any(x => x.Qty < x.Most), On = Was("consumables" + c, false) };
+            Row(App.L("Fill the consumables", "Encher os consumíveis"),
+                carried.Count == 0 ? App.L("carries none: buy one in the game, then it can be filled", "não leva nenhum: compra um no jogo e depois dá para encher")
+                : string.Join(" · ", carried.Select(x => x.Name + " " + x.Qty + "/" + x.Most)), consumables[c]);
+        }
+
+        void WorldPage()
+        {
+            health = new PsNumber(1, (decimal)SaveMore.HealthMax, (decimal)Was("health", more.Health > 0 ? Math.Round(more.Health) : 100.0)) { Width = 110, Enabled = more.Health > 0 };
+            Row(App.L("Health", "Vida"), App.L("the character the save was made as, up to 250", "a personagem com que o save foi feito, até 250"), health);
+
+            armour = new PsToggle { Enabled = more.ArmourMax > more.Armour, On = Was("armour", false) };
+            Row(App.L("Fill the armour", "Encher o colete"), more.ArmourMax <= 0 ? App.L("no vest with armour in this save", "nenhum colete com armadura neste save")
+                : App.L("now ", "agora ") + Math.Round(more.Armour) + " / " + Math.Round(more.ArmourMax), armour);
+
+            var tm = Asked("time") as int[];
+            hour = new PsNumber(0, 23, tm != null ? tm[0] : Math.Max(0, more.Hour)) { Width = 70, Enabled = more.Hour >= 0 };
+            minute = new PsNumber(0, 59, tm != null ? tm[1] : more.Minute) { Width = 70, Enabled = more.Hour >= 0 };
+            Row(App.L("Time of day", "Hora do dia"), App.L("hour and minute; the date stays", "hora e minuto; a data fica"), minute);
+            hour.Location = new Point(minute.Left - 10 - hour.Width, minute.Top);
+            page.Controls.Add(hour);
+
+            rel = new PsNumber(Math.Max(0, more.RelLow), Math.Max(more.RelLow, more.RelCap), Was("rel", Math.Max(0, more.Rel))) { Width = 110, Enabled = more.Rel >= 0 && !more.RelLocked };
+            Row(App.L("Lucia and Jason's relationship", "Relação da Lucia e do Jason"),
+                more.Rel < 0 ? App.L("not found in this save", "não encontrada neste save")
+                : more.RelLocked ? App.L("the story has locked it in this save", "a história bloqueou-a neste save")
+                : App.L("from ", "de ") + more.RelLow + App.L(" to ", " a ") + more.RelCap + App.L(" at this point of the story", " neste ponto da história"), rel);
+
+            map = new PsToggle { Enabled = more.MapHave >= 0 && more.MapMissing > 0, On = Was("map", false) };
+            Row(App.L("Reveal the whole map", "Revelar o mapa todo"), more.MapHave < 0 ? App.L("not found in this save", "não encontrado neste save")
+                : more.MapHave + " / " + SaveMore.MapTotal + App.L(" regions", " regiões"), map);
         }
 
         // ---- writing ----
@@ -342,13 +733,15 @@ namespace XboxGameTrainer
         }
 
         /// The new save in the slot, its header made again; a copy of the old one first.
-        bool Put(byte[] newJsav, string what)
+        bool Put(byte[] newJsav, string what, List<string> log = null)
         {
-            if (GameRunning() && MessageBox.Show(this, App.L("The game is open. It may write over this save. Write anyway?", "O jogo esta aberto. Pode gravar por cima deste save. Gravar mesmo assim?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (GameRunning() && MessageBox.Show(this, App.L("The game is open. It may write over this save. Write anyway?", "O jogo está aberto. Pode gravar por cima deste save. Gravar mesmo assim?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return false;
             try
             {
                 var enc = SaveCodec.Encode(newJsav, raw, keys);
+                // Read back before anything is written: the new file must decode to what was meant.
+                if (!SaveCodec.Decode(enc, keys).SequenceEqual(newJsav)) throw new SaveException(App.L("the new save did not read back the same", "o save novo não voltou a ler igual"));
                 var hdr = SaveCodec.SaveGameHeader(enc);
                 var copy = Backup();
                 var a = Path.Combine(slot.Dir, "0"); var b = Path.Combine(slot.Dir, "1");
@@ -356,9 +749,11 @@ namespace XboxGameTrainer
                 File.WriteAllBytes(b + ".new", hdr);
                 File.Copy(a + ".new", a, true); File.Delete(a + ".new");
                 File.Copy(b + ".new", b, true); File.Delete(b + ".new");
-                raw = enc; jsav = newJsav; money = SaveMoney.Read(jsav);
-                ShowMoney();
-                Say(what + "  " + App.L("Copy of the old save: ", "Copia do save antigo: ") + copy, false);
+                if (log != null && log.Count > 0) File.WriteAllLines(Path.Combine(copy, "changes.txt"), log);
+                raw = enc; jsav = newJsav; ReadAll();
+                Drop(); asked.Clear();
+                ShowPage();
+                Say(what + "  " + App.L("Copy of the old save: ", "Cópia do save antigo: ") + copy, false);
                 return true;
             }
             catch (Exception ex)
@@ -368,26 +763,145 @@ namespace XboxGameTrainer
             }
         }
 
-        void WriteMoney()
+        // What the page's controls ask for, kept across tabs until the save is written.
+        readonly Dictionary<string, object> asked = new Dictionary<string, object>();
+
+        void Keep()
+        {
+            foreach (var f in moneyFields) { var m = (MoneyLine)f.Tag; asked["money" + m.Inventory + m.Kind] = (long)f.Value; }
+            for (int c = 0; c < 2; c++)
+            {
+                if (levelFields[c][0] != null && levelFields[c][0].Enabled) asked["levels" + c] = levelFields[c].Select(x => (int)x.Value - 1).ToArray();
+                if (skills[c] != null) asked["skills" + c] = skills[c].On;
+                if (special[c] != null) asked["special" + c] = special[c].On;
+                if (consumables[c] != null) asked["consumables" + c] = consumables[c].On;
+            }
+            if (health != null && health.Enabled) asked["health"] = (double)health.Value;
+            if (armour != null) asked["armour"] = armour.On;
+            if (hour != null && hour.Enabled) asked["time"] = new[] { (int)hour.Value, (int)minute.Value };
+            if (rel != null && rel.Enabled) asked["rel"] = (int)rel.Value;
+            if (map != null) asked["map"] = map.On;
+            foreach (var kv in toggles) if (kv.Value.Enabled) asked[kv.Key] = kv.Value.On;
+            foreach (var kv in numbers) if (kv.Value.Enabled) asked[kv.Key] = (int)kv.Value.Value;
+        }
+
+        bool On(string k) { var v = Asked(k); return v is bool && (bool)v; }
+
+        /// What the newer pages ask for, written after the money and the basic options; each part reads the save as the
+        /// part before left it.
+        byte[] ApplyParts(byte[] j, List<string> log)
+        {
+            if (growth != null && growth.Problem == null)
+            {
+                var e = new GrowthEdit();
+                for (int c = 0; c < 2; c++)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var v = Asked("cap" + c + k);
+                        if (v is int && growth.Value[c][k] >= 0 && (int)v != growth.Value[c][k]) e.Value[c][k] = (int)v;
+                    }
+                if (e.Any) j = SaveGrowth.Apply(j, e, log);
+            }
+            if (weapons != null)
+            {
+                var e = new WeaponsEdit();
+                for (int c = 0; c < 2; c++)
+                {
+                    e.AmmoFill[c] = On("w.fill" + c);
+                    if (On("w.ammo" + c)) e.AmmoAdd[c] = new[] { "all" };
+                    if (On("w.guns" + c)) e.Guns[c] = new[] { "all" };
+                    e.Finishes[c] = On("w.fin" + c);
+                    e.Parts[c] = On("w.parts" + c);
+                }
+                e.FixVariants = On("w.variants");
+                if (e.Any) j = SaveWeapons.Apply(j, e, log);
+            }
+            if (items != null)
+            {
+                var e = new ItemsEdit { GameOnly = true };
+                for (int c = 0; c < 2; c++)
+                {
+                    if (On("i.clothes" + c)) e.Categories[c] = new[] { "all" };
+                    if (On("i.outfits" + c)) e.Outfits[c] = new[] { "all" };
+                }
+                if (e.Any) j = SaveItems.Apply(j, e, log);
+            }
+            if (cars != null && cars.Problem == null)
+            {
+                var e = new VehiclesEdit();
+                if (On("v.give")) e.Give.AddRange(cars.Properties.Where(p => p.CanGive).Select(p => p.Id));
+                if (On("v.upgrade"))
+                    foreach (var c in cars.Cars.Where(c => c.UpgradeEdit && c.CanAdd.Count > 0)) e.Upgrades.Add(new VehiclesUpgrade { Key = c.Key, Add = c.CanAdd.ToList() });
+                if (e.Any) j = SaveVehicles.Apply(j, e, log);
+            }
+            if (progress != null)
+            {
+                var p = progress;
+                var e = new ProgressEdit();
+                if (On("p.challenges")) for (int i = 0; i < e.ChallengeCategories.Length && i < p.Challenges.Count; i++) e.ChallengeCategories[i] = p.Challenges[i].Done < p.Challenges[i].Of;
+                e.Awards = On("p.awards");
+                if (On("p.stunts")) for (int i = 0; i < e.Stunts.Length && i < p.Stunts.Count; i++) e.Stunts[i] = p.Stunts[i].Done < p.Stunts[i].Count;
+                e.Meditation = On("p.meditation");
+                if (On("p.activities")) foreach (var i in Activities(p)) e.Activity[i] = 2;
+                e.CheatsAll = On("p.cheats");
+                e.CheatsStoryFlag = On("p.early");
+                if (e.Any) j = SaveProgress.Apply(j, e, log);
+            }
+            if (world != null)
+            {
+                var w = world;
+                var e = new WorldProgressEdit();
+                if (On("g.collect")) e.Collectibles.AddRange(Collectibles(w).Where(c => c.Found < c.Total).Select(c => c.Key));
+                e.DiscoverPlaces = On("g.places");
+                e.Robberies = On("g.robberies");
+                e.Hoops = On("g.hoops");
+                e.Gyms = On("g.gyms");
+                e.CompendiumAnimals = On("g.animals");
+                e.CompendiumWeapons = On("g.weapons");
+                if (e.Any) j = SaveWorldProgress.Apply(j, e, log);
+            }
+            return j;
+        }
+
+        object Asked(string k) { object v; return asked.TryGetValue(k, out v) ? v : null; }
+
+        void WriteAll()
         {
             if (jsav == null) return;
+            Keep();
             var j = jsav;
             var log = new List<string>();
-            int changed = 0;
             try
             {
-                foreach (var f in fields)
+                foreach (var m in money)
                 {
-                    var m = (MoneyLine)f.Tag;
-                    var v = (long)f.Value;
-                    if (v == m.Value || m.Rows == 0) continue;
-                    j = SaveMoney.Set(j, m.Inventory, m.Kind, v, log);
-                    changed++;
+                    var v = Asked("money" + m.Inventory + m.Kind);
+                    if (v == null || m.Rows == 0 || (long)v == m.Value) continue;
+                    j = SaveMoney.Set(j, m.Inventory, m.Kind, (long)v, log);
                 }
+                var e = new MoreEdit();
+                for (int c = 0; c < 2; c++)
+                {
+                    var lv = Asked("levels" + c) as int[];
+                    if (lv != null && more.Levels[c] != null && !lv.SequenceEqual(more.Levels[c])) e.Levels[c] = lv;
+                    e.Skills[c] = Asked("skills" + c) is bool && (bool)Asked("skills" + c);
+                    e.Special[c] = Asked("special" + c) is bool && (bool)Asked("special" + c);
+                    e.Consumables[c] = Asked("consumables" + c) is bool && (bool)Asked("consumables" + c);
+                }
+                if (Asked("health") is double && Math.Abs((double)Asked("health") - Math.Round(more.Health)) > 0.5) e.Health = (double)Asked("health");
+                e.Armour = Asked("armour") is bool && (bool)Asked("armour");
+                var tm = Asked("time") as int[];
+                if (tm != null && (tm[0] != more.Hour || tm[1] != more.Minute)) { e.Hour = tm[0]; e.Minute = tm[1]; }
+                if (Asked("rel") is int && (int)Asked("rel") != more.Rel) e.Rel = (int)Asked("rel");
+                e.Map = Asked("map") is bool && (bool)Asked("map");
+                if (e.Any) j = SaveMore.Apply(j, e, log);
+                j = ApplyParts(j, log);
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            if (changed == 0) { Say(App.L("Nothing changed.", "Nada mudou."), false); return; }
-            Put(j, App.L("Saved.", "Gravado."));
+            catch (Exception ex) { MessageBox.Show(this, App.L("Nothing was written: ", "Nada foi gravado: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (log.Count == 0 || j.SequenceEqual(jsav)) { Say(App.L("Nothing changed.", "Nada mudou."), false); return; }
+            // A long list (guns, cheats, garages) goes to changes.txt beside the copy of the old save; the first lines here.
+            var shown = string.Join("; ", log.Take(3)) + (log.Count > 3 ? App.L("; and ", "; e mais ") + (log.Count - 3) + App.L(" more (changes.txt)", " (changes.txt)") : "");
+            Put(j, App.L("Saved: ", "Gravado: ") + shown + ".", log);
         }
 
         void ExportJson()
@@ -409,7 +923,7 @@ namespace XboxGameTrainer
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 byte[] j;
                 try { j = SaveMoney.ImportJson(jsav, File.ReadAllText(d.FileName, Encoding.UTF8)); }
-                catch (Exception ex) { MessageBox.Show(this, App.L("Not imported: ", "Nao importado: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                catch (Exception ex) { MessageBox.Show(this, App.L("Not imported: ", "Não importado: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
                 Put(j, App.L("Imported.", "Importado."));
             }
         }
