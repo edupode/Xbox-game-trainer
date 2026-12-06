@@ -137,7 +137,9 @@ namespace XboxGameTrainer
         PsList slots;
         PsTabs tabs;
         PsCard page;
-        PsButton getKeys, loadKeys, write, export, import;
+        PsButton getKeys, loadKeys, write, export, import, everything, newSave;
+        // What the Everything window asks for, written after the tabs' options.
+        readonly List<TreeEdit> treeEdits = new List<TreeEdit>();
         readonly string startDir;
 
         public SaveEditorForm() : this(null) { }
@@ -148,7 +150,7 @@ namespace XboxGameTrainer
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1120, 760);
+            ClientSize = new Size(1120, 804);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
             Build();
             Shown += (s, e) => { LoadKeys(); ListSlots(startDir); };
@@ -216,7 +218,16 @@ namespace XboxGameTrainer
             copies.Click += (s, e) => { Directory.CreateDirectory(Backups); Launch(Backups); };
             Controls.AddRange(new Control[] { write, export, import, copies });
 
-            status = new PsLabel("", Ps.Ui(9f), Ps.Muted) { AutoSize = false, Location = new Point(40, 688), Size = new Size(1040, 20) };
+            // Every value of the save, and a new slot made from this one.
+            everything = new PsButton(App.L("Everything (every value)...", "Tudo (todos os valores)..."), false) { Location = new Point(406, 682) };
+            everything.Width = everything.Fit(220);
+            newSave = new PsButton(App.L("New save from this one...", "Novo save a partir deste..."), false) { Location = new Point(everything.Right + 8, 682) };
+            newSave.Width = newSave.Fit(220);
+            everything.Click += (s, e) => Everything();
+            newSave.Click += (s, e) => NewSave();
+            Controls.AddRange(new Control[] { everything, newSave });
+
+            status = new PsLabel("", Ps.Ui(9f), Ps.Muted) { AutoSize = false, Location = new Point(40, 732), Size = new Size(1040, 20) };
             Controls.Add(status);
 
             // The credits: the trainer's, and Save Garage's line as its licence asks, unchanged and with its link.
@@ -225,7 +236,7 @@ namespace XboxGameTrainer
             {
                 Text = SaveGarage + modified + SaveGarageSupport + "   ·   " + App.Credits,
                 Font = Ps.Ui(8f), LinkColor = Ps.BlueLight, ActiveLinkColor = Ps.Text, ForeColor = Ps.Faint, BackColor = Color.Transparent,
-                AutoSize = false, Location = new Point(40, 716), Size = new Size(1050, 36), UseMnemonic = false,
+                AutoSize = false, Location = new Point(40, 760), Size = new Size(1050, 36), UseMnemonic = false,
             };
             credit.Links.Clear();
             foreach (var url in new[] { "https://github.com/NotHGM/save-garage", SaveGarageSupport, App.Page })
@@ -357,7 +368,7 @@ namespace XboxGameTrainer
 
         void Open(SaveSlot s)
         {
-            Drop(); asked.Clear();
+            Drop(); asked.Clear(); treeEdits.Clear();
             slot = s; raw = jsav = null; money = new List<MoneyLine>(); more = new MoreState();
             growth = null; weapons = null; items = null; cars = null; progress = null; world = null; unread.Clear();
             if (s == null) { ShowPage(); return; }
@@ -437,7 +448,7 @@ namespace XboxGameTrainer
             page.Controls.Clear();
             Drop();
             bool open = jsav != null;
-            write.Enabled = export.Enabled = import.Enabled = open;
+            write.Enabled = export.Enabled = import.Enabled = everything.Enabled = newSave.Enabled = open;
             rowY = 18;
             if (!open)
             {
@@ -751,7 +762,7 @@ namespace XboxGameTrainer
                 File.Copy(b + ".new", b, true); File.Delete(b + ".new");
                 if (log != null && log.Count > 0) File.WriteAllLines(Path.Combine(copy, "changes.txt"), log);
                 raw = enc; jsav = newJsav; ReadAll();
-                Drop(); asked.Clear();
+                Drop(); asked.Clear(); treeEdits.Clear();
                 ShowPage();
                 Say(what + "  " + App.L("Copy of the old save: ", "Cópia do save antigo: ") + copy, false);
                 return true;
@@ -869,9 +880,38 @@ namespace XboxGameTrainer
         {
             if (jsav == null) return;
             Keep();
-            var j = jsav;
             var log = new List<string>();
-            try
+            byte[] j;
+            try { j = Changes(jsav, log); }
+            catch (Exception ex) { MessageBox.Show(this, App.L("Nothing was written: ", "Nada foi gravado: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (log.Count == 0 || j.SequenceEqual(jsav)) { Say(App.L("Nothing changed.", "Nada mudou."), false); return; }
+            // A long list (guns, cheats, garages) goes to changes.txt beside the copy of the old save; the first lines here.
+            var shown = string.Join("; ", log.Take(3)) + (log.Count > 3 ? App.L("; and ", "; e mais ") + (log.Count - 3) + App.L(" more (changes.txt)", " (changes.txt)") : "");
+            Put(j, App.L("Saved: ", "Gravado: ") + shown + ".", log);
+        }
+
+        /// The tree's edits after the tabs' options; a value both changed keeps the tree's, and the log says so.
+        byte[] ApplyTree(byte[] before, byte[] j, List<string> log)
+        {
+            if (treeEdits.Count == 0) return j;
+            if (!ReferenceEquals(before, j))
+            {
+                var a = SaveTree.Parse(SaveMoney.ExportJson(before));
+                var b = SaveTree.Parse(SaveMoney.ExportJson(j));
+                foreach (var e in treeEdits.Where(x => x.Op == "set"))
+                {
+                    TNode na = SaveTree.Find(a, e.Path), nb = SaveTree.Find(b, e.Path);
+                    if (na != null && nb != null && a.Raw(na) != b.Raw(nb))
+                        log.Add(App.L("also changed by a tab, the Everything value kept: ", "também mudado por uma aba, fica o valor do Tudo: ") + SaveTree.Pretty(e.Path));
+                }
+            }
+            return SaveTree.Apply(j, treeEdits, log);
+        }
+
+        /// Everything asked for (money, the basic options, the newer tabs, then the Everything window) made on `j0`.
+        byte[] Changes(byte[] j0, List<string> log)
+        {
+            var j = j0;
             {
                 foreach (var m in money)
                 {
@@ -897,11 +937,139 @@ namespace XboxGameTrainer
                 if (e.Any) j = SaveMore.Apply(j, e, log);
                 j = ApplyParts(j, log);
             }
-            catch (Exception ex) { MessageBox.Show(this, App.L("Nothing was written: ", "Nada foi gravado: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            if (log.Count == 0 || j.SequenceEqual(jsav)) { Say(App.L("Nothing changed.", "Nada mudou."), false); return; }
-            // A long list (guns, cheats, garages) goes to changes.txt beside the copy of the old save; the first lines here.
-            var shown = string.Join("; ", log.Take(3)) + (log.Count > 3 ? App.L("; and ", "; e mais ") + (log.Count - 3) + App.L(" more (changes.txt)", " (changes.txt)") : "");
-            Put(j, App.L("Saved: ", "Gravado: ") + shown + ".", log);
+            return ApplyTree(j0, j, log);
+        }
+
+        // ---- everything, and a new save ----
+
+        void Everything()
+        {
+            if (jsav == null) return;
+            Keep();
+            using (var f = new SaveTreeForm(jsav, keys, treeEdits, slot.Name)) f.ShowDialog(this);
+            Say(treeEdits.Count == 0 ? App.L("No change waiting from Everything.", "Nenhuma mudança do Tudo à espera.")
+                : treeEdits.Count + App.L(" change(s) from Everything wait for \"Save the changes\".", " mudança(s) do Tudo à espera de \"Gravar as mudanças\"."), false);
+        }
+
+        /// Every option of the tabs at its most, where this save lets it (as the pages offer them); the experimental
+        /// ones (saved outfits, the story's cheat marker) left out.
+        void AskMost()
+        {
+            foreach (var m in money) if (m.Rows > 0) asked["money" + m.Inventory + m.Kind] = 50000000L;
+            for (int c = 0; c < 2; c++)
+            {
+                if (more.Levels[c] != null) asked["levels" + c] = SaveMore.LevelMax.ToArray();
+                asked["skills" + c] = more.Skills[c] >= 0 && more.Skills[c] < 99;
+                asked["special" + c] = more.Special[c] >= 0 && more.Special[c] < 100;
+                asked["consumables" + c] = more.Carried[c].Any(x => x.Qty < x.Most);
+                if (growth != null && growth.Problem == null)
+                    for (int k = 0; k < 4; k++) if (growth.Value[c][k] >= 0) asked["cap" + c + k] = SaveGrowth.Max;
+            }
+            if (more.Health > 0) asked["health"] = (double)SaveMore.HealthMax;
+            asked["armour"] = more.ArmourMax > more.Armour;
+            asked["map"] = more.MapHave >= 0 && more.MapMissing > 0;
+            var w = weapons;
+            if (w != null)
+                for (int c = 0; c < 2; c++)
+                {
+                    asked["w.fill" + c] = w.Ammo[c].Any(a => a.Full > 0 && a.Qty >= 0 && a.Qty < a.Full);
+                    asked["w.ammo" + c] = w.Ammo[c].Any(a => a.CanAdd);
+                    asked["w.guns" + c] = w.Problem[c] == null && w.Guns[c].Any(g => g.Group == "verified" && g.State == "can_add");
+                    asked["w.fin" + c] = w.Problem[c] == null && w.Finishes[c] > 0;
+                    asked["w.parts" + c] = w.Problem[c] == null && w.Parts[c] > 0;
+                }
+            if (w != null) asked["w.variants"] = w.UnlockProblem == null && w.VariantsLocked > 0;
+            var s = items;
+            if (s != null)
+                for (int c = 0; c < 2; c++) asked["i.clothes" + c] = s.Problem[c] == null && s.WardrobeOwned[c] >= 0 && s.WardrobeOwned[c] < s.WardrobeTotal[c];
+            var v = cars;
+            if (v != null && v.Problem == null)
+            {
+                asked["v.give"] = v.Properties.Any(p => p.CanGive);
+                asked["v.upgrade"] = v.Cars.Any(c => c.UpgradeEdit && c.CanAdd.Count > 0);
+            }
+            var p2 = progress;
+            if (p2 != null)
+            {
+                asked["p.challenges"] = p2.Challenges.Any(c => c.Done < c.Of);
+                asked["p.awards"] = p2.AwardsDone >= 0 && p2.AwardsDone < p2.AwardsOf;
+                asked["p.stunts"] = p2.Stunts.Any(x => x.Done < x.Count);
+                asked["p.meditation"] = p2.MeditationDone >= 0 && p2.MeditationDone < p2.MeditationSpots;
+                asked["p.activities"] = Activities(p2).Any();
+                asked["p.cheats"] = p2.CheatsUnlocked >= 0 && p2.CheatsUnlocked < 62;
+            }
+            var wp = world;
+            if (wp != null)
+            {
+                asked["g.collect"] = Collectibles(wp).Any(c => c.Found < c.Total);
+                asked["g.places"] = wp.Places.Any(x => x.State != "complete");
+                asked["g.robberies"] = wp.RobberyLocations > 0 && wp.RobberyFullyHit < wp.RobberyLocations;
+                asked["g.hoops"] = wp.HoopsFound >= 0 && wp.HoopsLine < 90;
+                asked["g.gyms"] = wp.Gyms.Any(x => !x.Owned && x.Confirmed);
+                asked["g.animals"] = wp.AnimalsTotal > 0 && wp.AnimalsDiscovered < wp.AnimalsTotal;
+                asked["g.weapons"] = wp.WeaponsTotal > 0 && wp.WeaponsDiscovered < wp.WeaponsTotal;
+            }
+        }
+
+        void NewSave()
+        {
+            if (jsav == null) return;
+            Keep();
+            var dir = SaveCreator.SavesDir(slot.Dir);
+            var free = SaveCreator.Free(dir);
+            if (free.Count == 0) { MessageBox.Show(this, App.L("Every slot from 1 to 14 is in use here.", "Os espaços de 1 a 14 estão todos ocupados aqui."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            using (var f = new PsForm { FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(560, 330), Text = App.L("New save from this one", "Novo save a partir deste") })
+            {
+                f.Controls.Add(new PsLabel(App.L("New save from ", "Novo save a partir de ") + slot.Name, Ps.Light(18f), Ps.Text) { Location = new Point(22, 16) });
+                f.Controls.Add(new PsLabel(App.L("Slot", "Espaço"), Ps.Ui(10.5f), Ps.Text) { Location = new Point(24, 72) });
+                var num = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(200, 68), Width = 120, BackColor = Ps.Field, ForeColor = Ps.Text, FlatStyle = FlatStyle.Flat, Font = Ps.Ui(10.5f) };
+                foreach (var n in free) num.Items.Add(SaveCreator.Name(n));
+                num.SelectedIndex = 0;
+                f.Controls.Add(new PsLabel(App.L("Name", "Nome"), Ps.Ui(10.5f), Ps.Text) { Location = new Point(24, 114) });
+                var title = new TextBox { Location = new Point(200, 110), Width = 330, BackColor = Ps.Field, ForeColor = Ps.Text, BorderStyle = BorderStyle.FixedSingle, Font = Ps.Ui(10.5f), Text = (slot.Title ?? slot.Name) + " (trainer)" };
+                f.Controls.Add(new PsLabel(App.L("Everything at most", "Tudo no máximo"), Ps.Ui(10.5f), Ps.Text) { Location = new Point(24, 156) });
+                var most = new PsToggle { Location = new Point(200, 152), On = true };
+                f.Controls.Add(new PsLabel(App.L("$50M each, bars, skills, guns, clothes, garages, the progress and world options, the 62 cheats; plus what the tabs and Everything ask for now. This save is not changed.",
+                                                 "$50M cada, barras, skills, armas, roupa, garagens, as opções de progresso e mundo, os 62 cheats; mais o que as abas e o Tudo pedem agora. Este save não muda."), Ps.Ui(8.5f), Ps.Muted)
+                { AutoSize = false, Location = new Point(25, 190), Size = new Size(510, 50) });
+                var go = new PsButton(App.L("Make the new save", "Criar o save novo"), true) { Location = new Point(20, 260) };
+                go.Width = go.Fit(200);
+                var cancel = new PsButton(App.L("Cancel", "Cancelar"), false) { Location = new Point(go.Right + 8, 260) };
+                cancel.Width = cancel.Fit(110);
+                cancel.Click += (s, e) => f.Close();
+                go.Click += (s, e) => { f.DialogResult = DialogResult.OK; f.Close(); };
+                f.Controls.AddRange(new Control[] { num, title, most, go, cancel });
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+
+                var saved = new Dictionary<string, object>(asked);
+                var log = new List<string>();
+                string made;
+                try
+                {
+                    Cursor = Cursors.WaitCursor;
+                    if (most.On) AskMost();
+                    var j = Changes(jsav, log);
+                    made = SaveCreator.Create(dir, raw, j, keys, free[num.SelectedIndex], title.Text.Trim());
+                    if (log.Count > 0)
+                    {
+                        Directory.CreateDirectory(Backups);
+                        File.WriteAllLines(Path.Combine(Backups, "new-" + SaveCreator.Name(free[num.SelectedIndex]) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".txt"), log);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, App.L("No save was made: ", "Nenhum save foi criado: ") + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                finally
+                {
+                    asked.Clear();
+                    foreach (var kv in saved) asked[kv.Key] = kv.Value;
+                    Cursor = Cursors.Default;
+                }
+                ListSlots(made);
+                Say(App.L("New save made: ", "Save novo criado: ") + made + " (" + log.Count + App.L(" changes, listed in the backups folder). Load it from the game's menu; tell us if it does not show there.", " mudanças, listadas na pasta das cópias). Carrega-o no menu do jogo; avisa-nos se não aparecer lá."), false);
+            }
         }
 
         void ExportJson()

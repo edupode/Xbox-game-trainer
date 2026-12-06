@@ -37,6 +37,13 @@ pictures, before it is called working.
    edited save loaded in the game (VIctory 0.3.60 build, 5 Dec 2026): longer health and stamina bars, and the
    game itself announcing a garage's vehicle as unlocked. Still to look at in the game: the weapon wheel and the
    wardrobe. Position stays for later (Export JSON, change it by hand, Import JSON).
+   1.5.0 (6 Dec 2026): **Everything**, every value of a save in a searchable tree (set, copy or remove a list
+   item, undo), with the game's hashed names shown where known (513 names; 556 values named in a test save);
+   **Compare with another save**; and **New save from this one** (a free SARC0001-0014 slot, the tabs at their most
+   if asked). Checked on two saves by `testsun.cmd` (every path found back, export/import identical, the new
+   slot decodes to the save with its title, folder, header and manifest as the engine writes them); the new slot
+   is not yet loaded from the game's menu. Story missions are next: what changes between saves before and after
+   a mission, found with Compare.
 6. Lucia unlocked; locks opened in one press; trackers off cars as if they were the player's; unlock all.
 7. Easter eggs as built-in places (coordinates checked in a game each).
 8. Start any mission (START_NEW_SCRIPT_WITH_NAME_HASH exists; a mission out of order may break progress: on a

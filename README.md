@@ -68,6 +68,14 @@ pick one):
   places, robberies, hoops, gyms and the compendium.
 - These tabs are based on [Save Garage](https://github.com/NotHGM/save-garage) by NotHGM (GPL-3.0). An edited save loaded in the
   game on our test; tell us if one does not.
+- **Everything (every value)** (1.5.0): every one of a save's ~160,000 values in a tree, searchable; the game's
+  hashed names are shown wherever the editor knows them (513 names, e.g. `bank_checking`). Change a value, copy or
+  remove a list item, undo, and **Compare with another save** to see what changed between two saves (double-click
+  a row to jump to it). The changes are written with the tabs' by **Save changes**.
+- **New save from this one** (1.5.0): makes a new slot (SARC0001 to SARC0014, a free one) from the open save, with a
+  title of your choice and, if you leave the box on, every tab at its most. The original is not touched.
+  🧪 Made and checked against the game's save format; not yet loaded from the game's menu: tell us if it does not
+  show there.
 - **Export JSON / Import JSON**: the whole save as a text file, to change anything else by hand and put it back.
 - A copy of the save goes to `%LOCALAPPDATA%\XboxGameTrainer\save-backups` before every change (**Backups** opens it).
 - Close the game first. Over $20,000 a character, load the save with the trainer on (see above).

@@ -35,14 +35,14 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("edupode")]
 [assembly: AssemblyProduct("Xbox Game Trainer")]
 [assembly: AssemblyCopyright("edupode. GPL-3.0-or-later with attribution. github.com/edupode/Xbox-game-trainer")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace XboxGameTrainer
 {
     static class App
     {
-        public const string Version = "1.4.0";
+        public const string Version = "1.5.0";
         public const string Repo = "edupode/Xbox-game-trainer";
         public const string Page = "https://github.com/edupode/Xbox-game-trainer";
         public const string Discord = "https://discord.gg/gtaport";

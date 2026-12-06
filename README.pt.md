@@ -68,6 +68,14 @@ uma):
   lugares do mapa, assaltos, aros, ginásios e o compêndio.
 - Estas abas baseiam-se no [Save Garage](https://github.com/NotHGM/save-garage) do NotHGM (GPL-3.0). Um save editado carregou no
   jogo no nosso teste; avisa-nos se algum não carregar.
+- **Tudo (todos os valores)** (1.5.0): os cerca de 160.000 valores de um save numa árvore, com pesquisa; os nomes
+  do jogo (em hash) aparecem onde o editor os conhece (513 nomes, p. ex. `bank_checking`). Muda um valor, copia ou
+  apaga uma entrada de uma lista, desfaz, e **Comparar com outro save** mostra o que mudou entre dois saves (duplo
+  clique numa linha para ir lá). As mudanças são escritas com as das abas em **Gravar as mudanças**.
+- **Novo save a partir deste** (1.5.0): cria um slot novo (SARC0001 a SARC0014, um livre) a partir do save aberto,
+  com o título que quiseres e, se deixares a caixa ligada, todas as abas no máximo. O original fica como estava.
+  🧪 Feito e verificado contra o formato de saves do jogo; ainda não carregado no menu do jogo: avisa-nos se não
+  aparecer lá.
 - **Exportar JSON / Importar JSON**: o save inteiro num ficheiro de texto, para mudar o resto à mão e voltar a pô-lo.
 - Antes de cada mudança fica uma cópia do save em `%LOCALAPPDATA%\XboxGameTrainer\save-backups` (**Cópias** abre-a).
 - Fecha o jogo primeiro. Com mais de $20.000 por personagem, carrega o save com o trainer ligado (ver acima).
