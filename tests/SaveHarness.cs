@@ -61,6 +61,14 @@ namespace XboxGameTrainer
             Check(Throws(() => SaveTree.ApplyText(syn.Text, new TreeEdit { Path = "/a", Op = "copy" })), "copy refused outside a list");
             Check(Throws(() => SaveTree.ApplyText(syn.Text, new TreeEdit { Path = "/zz", Op = "set", Value = "1" })), "a path not there refused");
 
+            Console.WriteLine("shared names");
+            int before = SaveTree.NameCount;
+            uint sh; string sn;
+            Check(SaveTree.SharedLine("bank_checking", out sh, out sn) && sh == SaveCodec.Joaat("bank_checking"), "a name: hashed as the game does");
+            Check(SaveTree.SharedLine("0x2118c848 start point x y z", out sh, out sn) && sh == 0x2118c848u && sn == "start point x y z", "a hash and words");
+            Check(!SaveTree.SharedLine("0x2118c848 <script>", out sh, out sn) && !SaveTree.SharedLine("Bank Checking", out sh, out sn), "anything else refused");
+            int got = SaveTree.AddShared("# a comment\nbank_checking\n0x2118c848 start point x y z  # where the save loads\n0x2118c848 again\n\nnot ok!\n");
+            Check(got == 1 && SaveTree.NameCount == before + 1 && SaveTree.Label("$0x2118c848") == "start point x y z · 0x2118c848", "the file read: comments skipped, our own names first, the first line for a hash kept");
             var jsavs = new List<byte[]>(); var raws = new List<byte[]>();
             for (int s = 1; s < args.Length; s++)
             {
