@@ -129,6 +129,22 @@ namespace XboxGameTrainer
                     Check(nm.Length - jsav.Length == grow && SaveMoney.Read(nm).Any(l => l.Inventory == line.Inventory && l.Kind == line.Kind && l.Value == line.Value + 1), "money: reads back, and the save grows only by the new digits");
                 }
 
+                // The start point (D2): moved by a metre each way; only its numbers change, in the start section and in the
+                // player's own position, and they read back.
+                var st = SaveMore.Read(jsav).Start;
+                if (st == null) Console.WriteLine("        no start point in this save: start check skipped");
+                else
+                {
+                    var to = new[] { st[0] + 1, st[1] - 1, st[2] + 0.5 };
+                    var ns = SaveMore.Apply(jsav, new MoreEdit { Start = to }, new List<string>());
+                    var srows = SaveTree.Compare(jsav, ns);
+                    Console.WriteLine("        start " + string.Join(", ", st) + " -> " + string.Join(", ", to) + ": " + srows.Count + " values changed");
+                    Check(srows.Count >= 3 && srows.Count <= 6 && srows.All(r => r[0].EndsWith("/$x") || r[0].EndsWith("/$y") || r[0].EndsWith("/$z")), "start: only x, y, z changed");
+                    var back = SaveMore.Read(ns).Start;
+                    Check(back != null && Math.Abs(back[0] - to[0]) < 1e-5 && Math.Abs(back[1] - to[1]) < 1e-5 && Math.Abs(back[2] - to[2]) < 1e-5, "start: reads back");
+                    Check(Throws(() => SaveMore.Apply(jsav, new MoreEdit { Start = new[] { 50000.0, 0, 0 } }, null)), "start: off the map refused");
+                }
+
                 // A list deep in the save: copy its first item, then remove the copy: the save as it was.
                 var list = nodes.First(n => n.Kind == TKind.Arr && n.Kids.Count > 0 && SaveTree.Path(n).Split('/').Length > 4);
                 var lp = SaveTree.Path(list);

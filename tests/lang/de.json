@@ -440,5 +440,13 @@
  "What is ": "Was ist ",
  "The game's own name if you know it (lower case, like bank_checking: it is checked against the hash), or a few words in English on what it holds (like \"chapter reached\"). Compare with a save from before and after something helps find it.": "Der eigene Name des Spiels, wenn du ihn kennst (kleingeschrieben, wie bank_checking: er wird gegen den Hash geprüft), oder ein paar Wörter auf Englisch darüber, was er enthält (wie \"chapter reached\"). Ein Vergleich mit einem Spielstand von vor und nach etwas hilft, es zu finden.",
  "Up to 60 letters, digits, spaces and _ - . , ' ( ) / & +, please.": "Bis zu 60 Buchstaben, Ziffern, Leerzeichen und _ - . , ' ( ) / & +, bitte.",
- "Shown here from now on, copied, and an issue page opened to share it (a GitHub account is needed to send it).": "Ab jetzt hier gezeigt, kopiert, und eine Issue-Seite zum Teilen geöffnet (zum Senden braucht es ein GitHub-Konto)."
+ "Shown here from now on, copied, and an issue page opened to share it (a GitHub account is needed to send it).": "Ab jetzt hier gezeigt, kopiert, und eine Issue-Seite zum Teilen geöffnet (zum Senden braucht es ein GitHub-Konto).",
+ "As in the save": "Wie im Spielstand",
+ "Where you start (experimental)": "Wo du startest (experimentell)",
+ "a place, or x y z typed below; load the save to check it": "ein Ort, oder x y z unten eingeben; lade den Spielstand, um es zu prüfen",
+ "metres on the map, as F8 shows them": "Meter auf der Karte, wie F8 sie zeigt",
+ "Home: mailbox": "Zuhause: Briefkasten",
+ "Home: safe": "Zuhause: Tresor",
+ "Product stash": "Produktversteck",
+ "Where you start: three numbers, x y z, within the map.": "Wo du startest: drei Zahlen, x y z, innerhalb der Karte."
 }

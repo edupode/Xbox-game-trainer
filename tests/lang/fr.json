@@ -440,5 +440,13 @@
  "What is ": "Qu'est-ce que ",
  "The game's own name if you know it (lower case, like bank_checking: it is checked against the hash), or a few words in English on what it holds (like \"chapter reached\"). Compare with a save from before and after something helps find it.": "Le nom du jeu lui-même si vous le connaissez (en minuscules, comme bank_checking : il est vérifié contre le hash), ou quelques mots en anglais sur ce qu'il contient (comme \"chapter reached\"). Comparer avec une sauvegarde d'avant et d'après quelque chose aide à le trouver.",
  "Up to 60 letters, digits, spaces and _ - . , ' ( ) / & +, please.": "Jusqu'à 60 lettres, chiffres, espaces et _ - . , ' ( ) / & +, s'il vous plaît.",
- "Shown here from now on, copied, and an issue page opened to share it (a GitHub account is needed to send it).": "Montré ici désormais, copié, et une page d'issue ouverte pour le partager (il faut un compte GitHub pour l'envoyer)."
+ "Shown here from now on, copied, and an issue page opened to share it (a GitHub account is needed to send it).": "Montré ici désormais, copié, et une page d'issue ouverte pour le partager (il faut un compte GitHub pour l'envoyer).",
+ "As in the save": "Comme dans la sauvegarde",
+ "Where you start (experimental)": "Où vous commencez (expérimental)",
+ "a place, or x y z typed below; load the save to check it": "un lieu, ou x y z écrits en dessous ; chargez la sauvegarde pour vérifier",
+ "metres on the map, as F8 shows them": "mètres sur la carte, comme F8 les montre",
+ "Home: mailbox": "Maison : boîte aux lettres",
+ "Home: safe": "Maison : coffre-fort",
+ "Product stash": "Cachette du produit",
+ "Where you start: three numbers, x y z, within the map.": "Où vous commencez : trois nombres, x y z, dans la carte."
 }
