@@ -43,7 +43,7 @@ near (said how). **To do** = nothing yet; where it would come from.
 | 17 | Exploding Bottles | To do | Same |
 | 18 | Explosive Shotgun | To do | Same |
 | 19 | Hauners H-AT | To do | What it gives is not known in this build |
-| 20 | Attack Force | To do | Bodyguards is the nearest (three armed people join you) |
+| 20 | Attack Force | Close | Bodyguards: three armed people join you |
 | 21 | Exploding Balls | To do | Not known in this build |
 | 22 | Vehicle Force | To do | Not known in this build |
 | 23-43 | The 21 vehicles (Interstate Ambulance, Airboat 09, Bravado Banshee, Tuff BMX, Maibatsu Boomazoom, Nagasaki Carbon RS, '65 Vapid Dominator, Progen Emerus, Inflatable Flamingo, MTL Pumper, Vapid Stanier G2 Taxi, Hauners P-996 LAZER, HVY Bulldozer, Lapwing Mallard, Brimstone Golfer, Hauners Rhino Tank, Maibatsu Sanchez, Nagasaki Sea Sparrow, Speeder 700 GT, Truffade Thrax, Western Zombie Bobber) | Close | Spawn any of the 327 vehicles by name, when this build has the model; 8 come from the game's own ids 7 to 15 (which 8: to be seen in a game) |
@@ -52,11 +52,11 @@ near (said how). **To do** = nothing yet; where it would come from.
 | 46 | Cycle Weather | Game 6 | Next weather, and any weather held |
 | 47-62 | The 16 screen filters (Golden Hour, Powdered Sugar, Pinhole, Neon Jungle, Yesteryear, Cataclysm, Videotape, Dark Mirror, Migraine, Dollhouse, Bubblegum, Fast Forward, Fisheye, Faded Glory, Pixel Art, Hellscape) | To do | The game's time-cycle modifiers (C1 screen filters); the final game's names may not exist in this build |
 
-**Count:** 4 in the game's table, 6 in F8, 26 close, 26 to do.
+**Count:** 4 in the game's table, 6 in F8, 27 close, 25 to do.
 
 ## Next
 
 1. Run ids 0 and 1 in a game (`trainer gamecheat 0`), with a picture, and name the eight vehicles of ids 7 to 15.
-2. An F8 "Game cheats" list with all 62 names in the game's order, each row calling the game's id or the F8 line
-   above, and the ones still to do shown greyed with the reason.
+2. Done (6 Dec 2026): F8's GAME CHEATS line has all 62 names in the game's order (Left/Right, A-Z jumps); Enter
+   calls the game's id or the F8 line above, and the ones still to do say why. Each to be seen in a game.
 3. The screen filters through C1, then the ammo types and nitrous through the C2 native console.
