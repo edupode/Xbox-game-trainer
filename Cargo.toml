@@ -5,7 +5,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/victory-cheats", "crates/victory-mod-api", "crates/vi-game", "crates/vi-mod-kit"]
+members = ["crates/victory-cheats", "crates/victory-mod-api", "crates/vi-game", "crates/vi-mod-kit", "mods/*"]
 
 [workspace.package]
 version = "1.6.0"
