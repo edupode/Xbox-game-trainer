@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-09T17:46:11Z",
+  "updated": "2026-12-09T18:06:52Z",
   "mods": [
     {
       "id": "doors",
@@ -24,10 +24,10 @@
       ],
       "min_launcher": "1.7.0",
       "conflicts": [],
-      "version": "1.0.0",
-      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-doors-v1.0.0/doors.dll",
-      "sha256": "df2bc4b816417eeef5d6533a038fe8649be2586b07b34feb122cb0fad781f261",
-      "size": 254464
+      "version": "1.0.1",
+      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-doors-v1.0.1/doors.dll",
+      "sha256": "a6c11c3e81ca8cab63bf402fd1ec4a34ccf4f59eb0811b099f644b6fdb4b19a8",
+      "size": 253952
     },
     {
       "id": "quick-shower",
