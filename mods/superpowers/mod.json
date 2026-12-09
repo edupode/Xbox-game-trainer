@@ -21,6 +21,6 @@
   "license": "GPL-3.0-or-later",
   "source": "https://github.com/edupode/Xbox-game-trainer/tree/main/mods/superpowers",
   "game_exe": ["1.0.2.1"],
-  "min_launcher": "1.8.0",
+  "min_launcher": "1.7.0",
   "conflicts": []
 }

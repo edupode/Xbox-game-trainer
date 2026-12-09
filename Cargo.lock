@@ -52,6 +52,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mod-example"
+version = "1.0.0"
+dependencies = [
+ "vi-mod-kit",
+]
+
+[[package]]
 name = "mod-quick-shower"
 version = "1.0.1"
 dependencies = [

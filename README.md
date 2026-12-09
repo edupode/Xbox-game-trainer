@@ -73,7 +73,7 @@ the same hook.
 > 🧪 **Being tested.** The three mods were built and checked against the game's code, not yet played. Tell us on
 > [Discord](https://discord.gg/gtaport) what works.
 
-Make your own: [`crates/vi-mod-kit`](crates/vi-mod-kit) and the examples in [`mods/`](mods).
+Make your own: the guide and the public API are in [`docs/MODDING.md`](docs/MODDING.md); start from [`mods/example`](mods/example).
 
 ## Save editor
 

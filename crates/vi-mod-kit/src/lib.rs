@@ -7,9 +7,9 @@
 //! (the hook the trainer and every mod share, `vi_game::thread`).
 
 mod ini;
-#[doc(hidden)]
 pub mod keys;
 pub mod natives;
+#[doc(hidden)]
 pub mod start;
 
 pub use ini::Ini;
