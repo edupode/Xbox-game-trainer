@@ -209,11 +209,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
+name = "vi-game"
+version = "1.6.0"
+dependencies = [
+ "windows-sys",
+]
+
+[[package]]
 name = "victory-cheats"
 version = "1.6.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
+ "vi-game",
  "victory-mod-api",
  "windows-sys",
 ]

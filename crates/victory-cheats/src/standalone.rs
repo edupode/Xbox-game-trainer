@@ -9,7 +9,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEMORY_BASIC_INFORMATION, VirtualQuery};
 
 /// An engine called `victory_mod_init` (whatever its version): it hosts the DLL, or said no; either way the
 /// standalone start stays out.
@@ -85,44 +84,7 @@ fn run() {
     }
 }
 
-/// The title's image: the allocation whose bytes at the game's cheat-input handler are the expected ones.
-/// Returns its base and the size of that allocation.
+/// The title's image: the allocation whose bytes at the game's cheat-input handler are the game's (hooked or not).
 fn find_title() -> Option<(usize, usize)> {
-    let mut at = 0x1_0000usize;
-    let mut bases: Vec<usize> = Vec::new();
-    // Every allocation's first committed region.
-    loop {
-        let mut m: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-        // SAFETY: a query of our own address space, room for the answer.
-        if unsafe { VirtualQuery(at as *const _, &mut m, std::mem::size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 {
-            break;
-        }
-        let alloc = m.AllocationBase as usize;
-        if m.State == MEM_COMMIT && alloc == m.BaseAddress as usize && alloc != 0 {
-            bases.push(alloc);
-        }
-        let next = (m.BaseAddress as usize).saturating_add(m.RegionSize);
-        if next <= at || next >= 0x7FFF_FFFF_0000 {
-            break;
-        }
-        at = next;
-    }
-    let base = bases.into_iter().find(|&b| crate::trainer::title_at(b))?;
-    Some((base, allocation_size(base)))
-}
-
-/// The bytes of the allocation at `base`, all its regions together.
-fn allocation_size(base: usize) -> usize {
-    let mut at = base;
-    loop {
-        let mut m: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-        // SAFETY: as in `find_title`.
-        if unsafe { VirtualQuery(at as *const _, &mut m, std::mem::size_of::<MEMORY_BASIC_INFORMATION>()) } == 0
-            || m.AllocationBase as usize != base
-        {
-            break;
-        }
-        at = (m.BaseAddress as usize).saturating_add(m.RegionSize);
-    }
-    at - base
+    vi_game::image::find_title(crate::trainer::title_at)
 }

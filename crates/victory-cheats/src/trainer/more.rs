@@ -173,13 +173,7 @@ const FIGHT_ARMED_WHEN_UNARMED: u64 = 5;
 pub(super) fn natives_broken(base: usize) -> Vec<&'static str> {
     NATIVES
         .iter()
-        .filter(|n| {
-            let Some(b) = rd_bytes(base + n.site.rva as usize, 0x100) else { return true };
-            let mut held = vec![0x48, 0xB9];
-            held.extend_from_slice(&n.hash.to_le_bytes());
-            let checks = b[..16].windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]);
-            !(checks && b.windows(held.len()).any(|w| w == held.as_slice()))
-        })
+        .filter(|n| !vi_game::native::handler_ok(base, n.site.rva, n.hash))
         .map(|n| n.site.name)
         .collect()
 }
