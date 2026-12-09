@@ -73,7 +73,7 @@ cheats do F8, no mesmo hook.
 > 🧪 **Em testes.** Os três mods foram feitos e verificados contra o código do jogo, ainda não jogados. Diz-nos no
 > [Discord](https://discord.gg/gtaport) o que funciona.
 
-Faz o teu: [`crates/vi-mod-kit`](crates/vi-mod-kit) e os exemplos em [`mods/`](mods).
+Faz o teu: o guia e a API pública estão em [`docs/MODDING.md`](docs/MODDING.md#português); começa por [`mods/example`](mods/example).
 
 ## Editor de saves
 
