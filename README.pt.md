@@ -42,12 +42,12 @@ Funciona com todas as builds VIctory, sem mudar nenhum ficheiro da build:
 | Secção | Cheats |
 |---|---|
 | **Dinheiro** | **Até $50.000.000 no bolso** (escreve a quantia, ou +$1.000.000), fica nos saves · com menos tira dinheiro |
-| **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes) · nunca cair · invisível · respirar debaixo de água · super salto · curar depressa · bêbado · sem gravidade · ninguém liga a ti · secar · cancelar as denúncias à polícia |
+| **Jogador** | Invencível · munição infinita · stamina infinita · nunca procurado · correr até 2x · curar já · nível de procurado 0-6 · noclip (voar através das paredes, para onde a câmara olha) · nunca cair · **nunca cair da mota** · **não reagir a pancadas** · **fantasma** · invisível · respirar debaixo de água · super salto · curar depressa · bêbado · sem gravidade · ninguém liga a ti · secar · cancelar as denúncias à polícia |
 | **Armas** | Todas as armas · qualquer arma pelo nome (93) |
 | **Veículos** | Qualquer veículo pelo nome (327) · os 8 carros dos cheats do jogo · reparar · endireitar · impulso · sem danos · pneus à prova de bala · carro repara-se sozinho · carro mais rápido · carro inquebrável (sem mossas) · carro sempre limpo · este carro passa a ser teu · destrancar os carros à volta |
 | **Teleporte** | Para o ponto marcado no mapa · 10 m em frente · gravar sítios e voltar a eles · caixa do correio e cofre de casa e um esconderijo de produto para cada jogador |
-| **Mundo** | Hora do dia · parar o tempo · qualquer tempo (meteorologia) · câmara lenta · **densidade de pessoas e trânsito** (menos = mais FPS) · apagar os fogos à volta |
-| **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona · guarda-costas · rebentar os carros à volta · explosão à frente · rebentar as cabeças à volta · as pessoas fogem de ti |
+| **Mundo** | Hora do dia · parar o tempo · qualquer tempo (meteorologia) · **vento 0-40 m/s** · câmara lenta · **densidade de pessoas e trânsito** (menos = mais FPS) · apagar os fogos à volta |
+| **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona · guarda-costas · rebentar os carros à volta · explosão à frente · rebentar as cabeças à volta · **mãos no ar, toda a gente** · **toda a gente encolhida de medo** · as pessoas fogem de ti |
 | **Memória** | Procurar um valor na memória do jogo, guardá-lo, mudá-lo, congelá-lo · valores com nome do `cheats.txt` |
 
 Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valor, **letras** saltam nas listas, **Page Up/Down** de dez em dez, **Esc** ou **F8** fecha.

@@ -1,14 +1,15 @@
-**Julia's Trainer Mod Loader 1.8.0**: 5 new mods (🧪 being tested)
-- **Superpowers**: G fly, X eye laser, Z shockwave, invincible
-- **Gravity gun**: T grab what you look at, Y throw it
-- **Low gravity**: L, jump like on the Moon
-- **Shatter car glass**: B breaks every car window around you
-- **Body swap**: F6 become the person nearest to you, F7 back
-The Mods window now shows each mod's keys. Make your own mods: <https://github.com/edupode/Xbox-game-trainer/blob/main/docs/MODDING.md>
-Open the trainer, Mods, Install. Older trainers update by themselves. Tell us what works!
+**Julia's Trainer Mod Loader 1.9.0**: better F8 cheats (🧪 being tested)
+New in F8, with ideas from Open Menyoo by MystifiedSky (GPL-3.0):
+- **Noclip** now flies where the camera looks: W climbs or dives with it, in a car too
+- **Never fall off bikes** (and no flying through the windscreen)
+- **Shrug off hits**: bullets, punches and blasts no longer make you flinch
+- **Ghost**: you turn see-through
+- **Wind**: from calm to a 40 m/s storm
+- **Hands up, everyone** and **everyone cowers** (Chaos)
+Older trainers update by themselves. Tell us what works!
 
-**PT**: 5 mods novos (em testes): Superpoderes (G voar, X laser, Z onda de choque), Arma da gravidade (T agarrar, Y atirar), Gravidade baixa (L), Partir vidros dos carros (B), Trocar de corpo (F6 / F7). A janela Mods mostra as teclas de cada mod. Abre o trainer, Mods, Instalar.
-**FR**: 5 nouveaux mods : Superpouvoirs, Pistolet à gravité, Gravité faible, Briser les vitres, Échange de corps.
-**ES**: 5 mods nuevos: Superpoderes, Pistola de gravedad, Gravedad baja, Romper cristales, Cambio de cuerpo.
-**DE**: 5 neue Mods: Superkräfte, Gravitationskanone, Niedrige Schwerkraft, Autoscheiben zerschlagen, Körpertausch.
-**IT**: 5 nuovi mod: Superpoteri, Pistola gravitazionale, Gravità ridotta, Rompi i vetri, Scambio di corpo.
+**PT**: cheats do F8 melhores (em testes): o noclip voa para onde a câmara olha; novos: nunca cair da mota, não reagir a pancadas, fantasma, vento até 40 m/s, mãos no ar e toda a gente encolhida de medo. Ideias do Open Menyoo, de MystifiedSky.
+**FR**: noclip suivant la caméra ; nouveaux : ne jamais tomber de moto, fantôme, vent, mains en l'air.
+**ES**: noclip según la cámara; nuevos: no caerse de la moto, fantasma, viento, manos arriba.
+**DE**: Noclip folgt der Kamera; neu: nie vom Motorrad fallen, Geist, Wind, Hände hoch.
+**IT**: noclip segue la telecamera; nuovi: mai cadere dalla moto, fantasma, vento, mani in alto.
