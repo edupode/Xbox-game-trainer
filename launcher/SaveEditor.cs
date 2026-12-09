@@ -1096,7 +1096,7 @@ namespace XboxGameTrainer
                 foreach (var n in free) num.Items.Add(SaveCreator.Name(n));
                 num.SelectedIndex = 0;
                 f.Controls.Add(new PsLabel(App.L("Name", "Nome"), Ps.Ui(10.5f), Ps.Text) { Location = new Point(24, 114) });
-                var title = new TextBox { Location = new Point(200, 110), Width = 330, BackColor = Ps.Field, ForeColor = Ps.Text, BorderStyle = BorderStyle.FixedSingle, Font = Ps.Ui(10.5f), Text = (slot.Title ?? slot.Name) + " (trainer)" };
+                var title = new TextBox { Location = new Point(200, 110), Width = 330, BackColor = Ps.Field, ForeColor = Ps.Text, BorderStyle = BorderStyle.FixedSingle, Font = Ps.Ui(10.5f), MaxLength = SaveCreator.TitleMax, Text = SaveCreator.DefaultTitle(slot.Title, slot.Name) };
                 f.Controls.Add(new PsLabel(App.L("Everything at most", "Tudo no máximo"), Ps.Ui(10.5f), Ps.Text) { Location = new Point(24, 156) });
                 var most = new PsToggle { Location = new Point(200, 152), On = true };
                 f.Controls.Add(new PsLabel(App.L("$50M each, bars, skills, guns, clothes, garages, the progress and world options, the 62 cheats; plus what the tabs and Everything ask for now. This save is not changed.",

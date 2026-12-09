@@ -109,4 +109,9 @@
 
 ### Task 10: Save creator
 
-- [ ] Read `SaveCreator.cs` and the save harness, pick the concrete improvements, note them in this plan, implement with harness checks.
+- [x] Read `SaveCreator.cs` and the save harness, pick the concrete improvements, note them in this plan, implement with harness checks.
+  Picked (2026-12-09): the name is cleaned (controls and runs of spaces made one, cut to the header's 127 UTF-16 units
+  without halving an emoji, a name of only spaces refused); the offered name does not stack " (trainer)" when the
+  source was made by the trainer; a source header shorter than the fields written is refused by name, not with an
+  index error; the new slot is read back from the disk (not only from memory) before it is moved in, and no staging
+  folder is left behind when anything fails. Harness: 11 new checks (72 in all).
