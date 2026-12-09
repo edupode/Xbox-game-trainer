@@ -61,6 +61,9 @@ namespace XboxGameTrainer
             {
                 var dll = Path.Combine(App.SharedMods, m.Id + ".dll");
                 if (!File.Exists(dll)) continue;
+                // Only our own recorded copy, still as it was written: a file of that name the player put there (or
+                // changed since) is never loaded.
+                if (!Catalog.Verified(m, dll)) { notes.Add(m.Id + " not in (the file there is not the one installed)"); continue; }
                 var why = Inject.Into(p, dll);
                 notes.Add(m.Id + (why == null ? " in" : " not in (" + why + ")"));
             }

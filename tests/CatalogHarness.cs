@@ -146,6 +146,23 @@ namespace XboxGameTrainer
                 Check(File.ReadAllText(Path.Combine(b, "doors.dll")) == "someone else's" && r.Skipped.Count == 1, "an unknown same-named file is skipped and untouched");
                 var installed = Catalog.Read(record);
                 Check(installed.Count == 1 && installed[0].Id == "doors" && installed[0].On && installed[0].Files.Count == 1, "the record holds what was written");
+                Check(Catalog.Verified(installed[0], Path.Combine(a, "doors.dll")), "our copy is verified (recorded, same SHA-256)");
+                Check(!Catalog.Verified(installed[0], Path.Combine(b, "doors.dll")), "the player's own same-named file is not");
+                File.WriteAllText(Path.Combine(root, "swap.dll"), "changed by hand");
+                Check(!Catalog.Verified(installed[0], Path.Combine(root, "swap.dll")), "a path the record does not hold is not");
+
+                // A record that cannot be written takes the copies back: nothing is left that no record knows.
+                var record3 = Path.Combine(root, "installed3.json");
+                File.WriteAllText(record3, "[]");
+                var e3 = Path.Combine(root, "e");
+                Directory.CreateDirectory(e3);
+                using (new FileStream(record3, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    var r3 = Catalog.Install(mod, file, new[] { e3 }, record3);
+                    Check(!r3.Ok && r3.Why != null, "a locked record: the install fails with a reason");
+                }
+                Check(!File.Exists(Path.Combine(e3, "doors.dll")), "and the copy it wrote is taken back");
+                Check(Catalog.Read(record3).Count == 0, "and the record is as it was");
 
                 // A failing folder rolls the others back.
                 File.Delete(Path.Combine(b, "doors.dll"));

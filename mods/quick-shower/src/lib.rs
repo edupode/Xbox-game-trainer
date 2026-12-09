@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use rules::{Config, shorten};
+use rules::{Config, enough_cells, shorten};
 use vi_mod_kit::vi_game::site::{self, Site};
 use vi_mod_kit::vi_game::{hook, native};
 use vi_mod_kit::{Ctx, ModInfo, declare_mod};
@@ -59,7 +59,7 @@ unsafe fn look(ctx: *mut RawCtx) {
     }
     // SAFETY: see on_task.
     let c = unsafe { &*ctx };
-    if c.arg_cells < 0 || c.args.is_null() {
+    if !enough_cells(c.arg_cells) || c.args.is_null() {
         return;
     }
     // SAFETY: see on_task: the native takes six cells, the first four are numbers.

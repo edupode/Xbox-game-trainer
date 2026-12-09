@@ -8,8 +8,10 @@ on:
     tags: ['mod-*']
 permissions:
   contents: write
+# One group per tag: a shared group keeps only one pending run and cancels the others when several mod tags are
+# pushed together. The catalog step below retries its push instead.
 concurrency:
-  group: catalog
+  group: mod-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   release:
@@ -61,23 +63,29 @@ jobs:
           cmd /c tools\build.cmd
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item target\CatalogTool.exe "$env:RUNNER_TEMP\CatalogTool.exe"
-          git checkout -B main origin/main
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $tool = "$env:RUNNER_TEMP\CatalogTool.exe"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $keys = [regex]::Matches((Get-Content launcher\Catalog.cs -Raw), 'FromHex\("([0-9a-f]{64})"\)') | ForEach-Object { $_.Groups[1].Value }
+          $pushed = $false
+          for ($try = 1; $try -le 6 -and -not $pushed; $try++) {
+          git fetch -q origin main
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git checkout -q -B main origin/main
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & $tool set catalog\mods.json "$env:RUNNER_TEMP\mod.json" "$env:RUNNER_TEMP\${{ steps.mod.outputs.id }}.dll" $env:TAG
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & $tool sign catalog\mods.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $keys = [regex]::Matches((Get-Content launcher\Catalog.cs -Raw), 'FromHex\("([0-9a-f]{64})"\)') | ForEach-Object { $_.Groups[1].Value }
           $good = $false
           foreach ($k in $keys) { & $tool verify catalog\mods.json $k; if ($LASTEXITCODE -eq 0) { $good = $true } }
           if (-not $good) { throw 'the catalog is not signed with a key the launcher knows' }
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add catalog/mods.json catalog/mods.json.sig
-          git commit -m "Catalog: ${{ steps.mod.outputs.id }} ${{ steps.mod.outputs.version }}"
+          git commit -q -m "Catalog: ${{ steps.mod.outputs.id }} ${{ steps.mod.outputs.version }}"
           git push origin main
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -eq 0) { $pushed = $true } else { Write-Host "main moved (another mod's catalog commit): try $try again"; Start-Sleep -Seconds (5 * $try) }
+          }
+          if (-not $pushed) { throw 'the catalog could not be pushed to main after 6 tries' }
       - name: Announce on Discord
         shell: pwsh
         env:

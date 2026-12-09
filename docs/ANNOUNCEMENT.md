@@ -1,7 +1,5 @@
-**Julia's Trainer Mod Loader 1.7.0** (antes Xbox Game Trainer / formerly Xbox Game Trainer)
+**Julia's Trainer Mod Loader 1.7.1**
 
-PT: o trainer agora também é um mod loader. Novo botão **Mods**: um catálogo de mods verificados que se instalam em qualquer build com um clique (e saem com outro). Os primeiros: **Zumbis** (as pessoas vêm atrás de ti quando te ouvem, carros partidos nas estradas, nevoeiro), **Todas as portas abrem** e **Banho rápido**. O criador de saves também ficou mais seguro. Os mods estão em testes: diz-nos o que funciona.
+PT: correções de segurança nos mods. O trainer só põe no jogo a cópia de um mod que instalou e que continua igual; se a lista de mods instalados não puder ser gravada, a instalação desfaz-se. Portas 1.0.1 e Banho rápido 1.0.1 ficaram mais cuidadosos com a memória do jogo. Atualiza os dois no botão Mods.
 
-EN: the trainer is now a mod loader too. New **Mods** button: a catalog of checked mods that install on any build in one click (and come out in another). First ones: **Zombies**, **Every door opens** and **Quick shower**. The save creator is safer too. The mods are being tested: tell us what works.
-
-O updater dos trainers antigos encontra esta versão sozinho. / Older trainers find this version by themselves.
+EN: safety fixes for mods. The trainer only loads a mod copy it installed and that is unchanged; if the installed list cannot be saved, the install is undone. Every door opens 1.0.1 and Quick shower 1.0.1 are more careful with the game's memory. Update both from the Mods button.

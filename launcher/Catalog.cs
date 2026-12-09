@@ -301,8 +301,33 @@ namespace XboxGameTrainer
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             var tmp = recordPath + ".tmp";
             System.IO.File.WriteAllText(tmp, Json.Write(root), new UTF8Encoding(false));
-            if (System.IO.File.Exists(recordPath)) System.IO.File.Delete(recordPath);
-            System.IO.File.Move(tmp, recordPath);
+            // One step: the old record stays until the new one replaces it (never a moment with no record).
+            if (System.IO.File.Exists(recordPath)) System.IO.File.Replace(tmp, recordPath, null);
+            else System.IO.File.Move(tmp, recordPath);
+        }
+
+        /// Whether `path` is one of the mod's recorded copies and still holds the bytes the record wrote: only such a
+        /// file is ever loaded into a game.
+        public static bool Verified(Installed m, string path)
+        {
+            string sha;
+            return m != null && m.Files.Contains(path, StringComparer.OrdinalIgnoreCase) && m.Shas.TryGetValue(path, out sha)
+                && !string.IsNullOrEmpty(sha) && ShaOf(path) == sha;
+        }
+
+        /// Puts back what each written path held before (deletes it when it was not there), newest first.
+        static void Undo(List<KeyValuePair<string, byte[]>> undo)
+        {
+            for (int i = undo.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    if (undo[i].Value == null) { if (System.IO.File.Exists(undo[i].Key)) System.IO.File.Delete(undo[i].Key); }
+                    else System.IO.File.WriteAllBytes(undo[i].Key, undo[i].Value);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
 
         static string ShaOf(string path)
@@ -354,16 +379,7 @@ namespace XboxGameTrainer
             catch (Exception e)
             {
                 if (!(e is IOException || e is UnauthorizedAccessException || e is NotSupportedException || e is ArgumentException)) throw;
-                for (int i = undo.Count - 1; i >= 0; i--)
-                {
-                    try
-                    {
-                        if (undo[i].Value == null) { if (System.IO.File.Exists(undo[i].Key)) System.IO.File.Delete(undo[i].Key); }
-                        else System.IO.File.WriteAllBytes(undo[i].Key, undo[i].Value);
-                    }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
+                Undo(undo);
                 r.Written.Clear();
                 r.Why = "a mods folder could not be written (" + e.Message + "): nothing was installed";
                 return r;
@@ -385,7 +401,17 @@ namespace XboxGameTrainer
                 if (!entry.Files.Contains(p, StringComparer.OrdinalIgnoreCase)) entry.Files.Add(p);
                 entry.Shas[p] = m.Sha256;
             }
-            Write(recordPath, record);
+            try { Write(recordPath, record); }
+            catch (Exception e)
+            {
+                if (!(e is IOException || e is UnauthorizedAccessException)) throw;
+                // A copy no record knows could never be removed: take them back.
+                Undo(undo);
+                try { System.IO.File.Delete(recordPath + ".tmp"); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                r.Written.Clear();
+                r.Why = "the list of installed mods could not be written (" + e.Message + "): nothing was installed";
+                return r;
+            }
             r.Ok = true;
             return r;
         }

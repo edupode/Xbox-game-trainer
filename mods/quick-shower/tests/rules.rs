@@ -1,6 +1,6 @@
 //! Julia's Trainer Mod Loader, by edupode: the quick shower mod's rules (no game needed).
 
-use quick_shower::rules::{Config, SHOWER, shorten};
+use quick_shower::rules::{ARG_CELLS, Config, SHOWER, enough_cells, shorten};
 use vi_mod_kit::Ini;
 
 #[test]
@@ -42,4 +42,14 @@ fn the_ini_sets_the_speed() {
     assert_eq!(Config::from_ini(&Ini::parse("speed = 0.5")).speed, 0.5);
     assert_eq!(Config::from_ini(&Ini::parse("speed = 0")).speed, 0.05, "never instant");
     assert_eq!(Config::from_ini(&Ini::parse("speed = 3")).speed, 1.0);
+}
+
+#[test]
+fn only_a_call_with_all_six_cells_is_read() {
+    assert_eq!(ARG_CELLS, 6, "four numbers and the ped's two cells");
+    assert!(enough_cells(6));
+    assert!(enough_cells(7));
+    assert!(!enough_cells(5), "a shorter call is never read past its end");
+    assert!(!enough_cells(0));
+    assert!(!enough_cells(-1), "a negative count is the VM asking for the hash");
 }

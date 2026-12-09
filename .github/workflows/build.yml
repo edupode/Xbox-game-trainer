@@ -55,5 +55,9 @@ jobs:
         run: |
           $url = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
           $text = "Julia's Trainer Mod Loader $env:TAG saiu / is out: $url"
-          if (Test-Path docs/ANNOUNCEMENT.md) { $text = (Get-Content docs/ANNOUNCEMENT.md -Raw).Trim() + "`n" + $url }
+          # The written text only when it is about this version (its first line names it), so an old one is never posted again.
+          if (Test-Path docs/ANNOUNCEMENT.md) {
+            $written = (Get-Content docs/ANNOUNCEMENT.md -Raw).Trim()
+            if (($written -split "`n")[0] -match [regex]::Escape($env:TAG.TrimStart('v'))) { $text = $written + "`n" + $url }
+          }
           ./.github/announce.ps1 -Text $text

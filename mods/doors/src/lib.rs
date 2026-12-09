@@ -5,9 +5,10 @@
 pub mod rules;
 
 use std::sync::Mutex;
+use std::sync::atomic::AtomicU32;
 
-use rules::{Config, looks_like_a_door, unlock};
-use vi_mod_kit::vi_game::mem::{rd_bytes, rd_u32, write};
+use rules::{Config, is_door_record, unlock_in_place};
+use vi_mod_kit::vi_game::mem::{rd_bytes, rd_u32};
 use vi_mod_kit::vi_game::site::{self, Site};
 use vi_mod_kit::vi_game::world;
 use vi_mod_kit::{Ctx, ModInfo, declare_mod};
@@ -18,6 +19,9 @@ declare_mod!(ModInfo { id: "doors", version: env!("CARGO_PKG_VERSION"), start, t
 const RECORD_POOL: u32 = 0x07C2_2DF0;
 const RECORD_FLAGS: usize = 0x34;
 const RECORD_RATIO: usize = 0xEA;
+const RECORD_TARGET_A: usize = 0xEE;
+const RECORD_TARGET_B: usize = 0xF0;
+const RECORD_ENTITY: usize = 0x2C;
 
 /// Whether a door may move: tests the record's flags (bit 0 locked; 0x80000, 0x100000, 0x200000 blocked).
 pub const DOOR_CAN_MOVE: Site = Site {
@@ -81,13 +85,24 @@ fn tick(ctx: &Ctx, now: u64) {
         return;
     }
     for r in pool.items {
-        let Some(ratio) = rd_bytes(r + RECORD_RATIO, 2).map(|b| u16::from_le_bytes([b[0], b[1]])) else { continue };
-        if !looks_like_a_door(ratio) {
+        let half = |at: usize| rd_bytes(r + at, 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+        let (Some(ratio), Some(ta), Some(tb), Some(entity)) =
+            (half(RECORD_RATIO), half(RECORD_TARGET_A), half(RECORD_TARGET_B), rd_u32(r + RECORD_ENTITY))
+        else {
+            continue;
+        };
+        if !is_door_record(ratio, ta, tb, entity) {
             continue;
         }
-        let Some(flags) = rd_u32(r + RECORD_FLAGS) else { continue };
-        let open = unlock(flags, s.cfg.force);
-        if open != flags && write(r + RECORD_FLAGS, &open.to_le_bytes()) {
+        let at = r + RECORD_FLAGS;
+        // The flags must be readable and 4-aligned before they are touched in place.
+        if !at.is_multiple_of(4) || rd_u32(at).is_none() {
+            continue;
+        }
+        // SAFETY: the page was just read; the pool's storage stays put while the game runs (the pool is the door
+        // pool: its only users in the exe are the door handle lookup, record free and the door system).
+        let cell = unsafe { &*(at as *const AtomicU32) };
+        if unlock_in_place(cell, s.cfg.force) {
             s.unlocked += 1;
         }
     }

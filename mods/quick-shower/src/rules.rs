@@ -39,3 +39,11 @@ pub fn shorten(cells: [u64; 4], speed: f32) -> Option<([u64; 4], Vec<usize>)> {
     }
     Some((out, cut))
 }
+
+/// The cells the task native takes: four numbers, then the ped (two cells).
+pub const ARG_CELLS: i32 = 6;
+
+/// Whether a call carries every cell the mod reads and may write (a negative count is the VM asking for the hash).
+pub fn enough_cells(arg_cells: i32) -> bool {
+    arg_cells >= ARG_CELLS
+}
