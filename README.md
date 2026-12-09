@@ -58,19 +58,24 @@ Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **lett
 - The game normally cuts the pocket to **$20,000** when a save loads. The trainer lifts that limit when the game starts, so **keep the trainer on when you load a save with more**: loaded without it, the pocket goes back to $20,000.
 - **$50,000,000 a box at most** (pocket, stash, account). The game adds money in 32-bit numbers: with higher limits (1.2.0 and 1.3.0 used 999,999,999) the bank showed a negative account limit. A save with more is cut to $50,000,000 when it loads with 1.3.1.
 
-## Mods (1.7.0)
+## Mods (1.8.0)
 
 The **Mods** button opens the catalog: mods made for the loader, downloaded and checked (signed list, SHA-256 of every
 file) and installed on any build with one click; **Remove** takes them out again. Mods run beside the F8 cheats, off
-the same hook.
+the same hook. Each mod shows how to use it (its keys) in the Mods window.
 
 | Mod | What it does |
 |---|---|
 | **Zombies** | The people shamble, bloodied, and come for you when they hear you: walking is quiet, running and shooting are not. Broken cars stand on the roads, the fog stays, the far lights go out. |
 | **Every door opens** | Locked doors open. `force = on` also opens the ones a mission keeps shut. |
 | **Quick shower** | Showers take a fraction of the time. |
+| **Superpowers** | **G** fly, **X** (held) eye laser, **Z** shockwave that throws people and cars; invincible. |
+| **Gravity gun** | **T** grabs the person or car you look at, **Y** throws it. |
+| **Low gravity** | **L**: the whole world falls slowly, like on the Moon. |
+| **Shatter car glass** | **B** breaks every window of every car within 25 m. |
+| **Body swap** | **F6** turns you into the person nearest to you, **F7** back to your character. |
 
-> 🧪 **Being tested.** The three mods were built and checked against the game's code, not yet played. Tell us on
+> 🧪 **Being tested.** The mods were built and checked against the game's code, not yet played. Tell us on
 > [Discord](https://discord.gg/gtaport) what works.
 
 Make your own: the guide and the public API are in [`docs/MODDING.md`](docs/MODDING.md); start from [`mods/example`](mods/example).

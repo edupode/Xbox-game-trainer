@@ -33,5 +33,12 @@ code, out = run("x" * 3000)
 body = json.loads(out) if code == 0 and out.strip().startswith("{") else {}
 check(0 < len(body.get("content", "")) <= 2000, "a long text is cut under Discord's 2000 characters")
 check(run("")[0] != 0, "an empty text is refused")
+# The written texts the workflows post, with the release link added (about 70 characters): whole, and nobody pinged.
+for name in ("ANNOUNCEMENT.md", "MODS-BATCH.md"):
+    path = os.path.join(ROOT, "docs", name)
+    if os.path.exists(path):
+        text = open(path, encoding="utf-8").read().strip()
+        check(len(text) + 80 <= 1990, f"docs/{name} fits in one Discord post ({len(text)} characters)")
+        check("@everyone" not in text and "@here" not in text, f"docs/{name} pings no one")
 print("all good" if fails == 0 else f"{fails} failed")
 sys.exit(fails)

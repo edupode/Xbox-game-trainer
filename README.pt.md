@@ -58,19 +58,24 @@ Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valo
 - O jogo corta o bolso a **$20.000** quando carrega um save. O trainer tira esse limite quando o jogo arranca, por isso **tem o trainer ligado quando carregares um save com mais**: sem ele, o bolso volta a $20.000.
 - **$50.000.000 por caixa no máximo** (bolso, esconderijo, conta). O jogo soma o dinheiro em números de 32 bits: com limites mais altos (a 1.2.0 e a 1.3.0 usavam 999.999.999) o banco mostrava um limite da conta negativo. Um save com mais fica com $50.000.000 quando carrega com a 1.3.1.
 
-## Mods (1.7.0)
+## Mods (1.8.0)
 
 O botão **Mods** abre o catálogo: mods feitos para o loader, descarregados e verificados (lista assinada, SHA-256 de
 cada ficheiro) e instalados em qualquer build com um clique; **Remover** tira-os outra vez. Os mods correm ao lado dos
-cheats do F8, no mesmo hook.
+cheats do F8, no mesmo hook. Cada mod mostra como se usa (as teclas) na janela Mods.
 
 | Mod | O que faz |
 |---|---|
 | **Zumbis** | As pessoas arrastam-se, cheias de sangue, e vêm atrás de ti quando te ouvem: andar é silencioso, correr e disparar não. Carros partidos parados nas estradas, nevoeiro que não sai, as luzes ao longe apagadas. |
 | **Todas as portas abrem** | As portas trancadas abrem. `force = on` abre também as que uma missão mantém fechadas. |
 | **Banho rápido** | Os banhos demoram uma fração do tempo. |
+| **Superpoderes** | **G** voar, **X** (premido) laser dos olhos, **Z** onda de choque que atira pessoas e carros; invencível. |
+| **Arma da gravidade** | **T** agarra a pessoa ou o carro para onde olhas, **Y** atira-o. |
+| **Gravidade baixa** | **L**: o mundo todo cai devagar, como na Lua. |
+| **Partir vidros dos carros** | **B** parte todos os vidros dos carros a 25 m. |
+| **Trocar de corpo** | **F6** transforma-te na pessoa mais perto de ti, **F7** volta ao teu personagem. |
 
-> 🧪 **Em testes.** Os três mods foram feitos e verificados contra o código do jogo, ainda não jogados. Diz-nos no
+> 🧪 **Em testes.** Os mods foram feitos e verificados contra o código do jogo, ainda não jogados. Diz-nos no
 > [Discord](https://discord.gg/gtaport) o que funciona.
 
 Faz o teu: o guia e a API pública estão em [`docs/MODDING.md`](docs/MODDING.md#português); começa por [`mods/example`](mods/example).

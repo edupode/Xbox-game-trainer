@@ -1,7 +1,7 @@
 # Julia's Trainer Mod Loader (formerly Xbox Game Trainer), by edupode: releases a catalog mod.
 # A tag mod-<id>-v<x.y.z> builds mods/<id> (Cargo package mod-<id>, the same version), releases <id>.dll, puts it in
 # catalog/mods.json, signs the catalog with the CATALOG_SIGNING_KEY secret, commits it to main and announces the
-# mod on Discord (DISCORD_WEBHOOK, nobody pinged).
+# mod on Discord (DISCORD_WEBHOOK, nobody pinged), unless the tag says `batch`: see mods-batch.yml.
 name: mod release
 on:
   push:
@@ -28,6 +28,10 @@ jobs:
         run: |
           if ($env:TAG -notmatch '^mod-([a-z0-9-]{1,40})-v(\d+\.\d+\.\d+)$') { throw "the tag $env:TAG is not mod-<id>-v<x.y.z>" }
           $id = $Matches[1]; $version = $Matches[2]
+          # actions/checkout may leave a lightweight copy of the tag: fetch the annotated one to read its note.
+          git fetch --quiet --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
+          $note = (git for-each-ref "refs/tags/$env:TAG" --format='%(contents:subject)' | Out-String).Trim()
+          "note=$note" >> $env:GITHUB_OUTPUT
           $meta = Get-Content "mods/$id/mod.json" -Raw | ConvertFrom-Json
           if ($meta.id -ne $id) { throw "mods/$id/mod.json says id $($meta.id)" }
           $cargo = Get-Content "mods/$id/Cargo.toml" -Raw
@@ -87,6 +91,9 @@ jobs:
           }
           if (-not $pushed) { throw 'the catalog could not be pushed to main after 6 tries' }
       - name: Announce on Discord
+        # A tag made with `git tag -a <tag> -m batch` is part of a batch: the batch gets one post of its own
+        # (mods-batch.yml), so this mod gets none.
+        if: ${{ !startsWith(steps.mod.outputs.note, 'batch') }}
         shell: pwsh
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
