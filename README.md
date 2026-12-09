@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🎮 Xbox Game Trainer
+# 🎮 Julia's Trainer Mod Loader
+
+*Formerly Xbox Game Trainer. Now also a mod loader: a catalog of mods that install on any build.*
 
 **Cheats for any VIctory build. Press F8 in the game.**
 
@@ -125,7 +127,7 @@ This is **edupode's** work. You are welcome to use it, change it and share it un
 your mod page, your video description):
 
 ```
-Xbox Game Trainer by edupode — https://github.com/edupode/Xbox-game-trainer
+Julia's Trainer Mod Loader (formerly Xbox Game Trainer) by edupode — https://github.com/edupode/Xbox-game-trainer
 ```
 
 The credits are part of the program: the F8 page, the overlay, the launcher and the log all show them. Builds that

@@ -1,4 +1,4 @@
-// Xbox Game Trainer, by edupode: https://github.com/edupode/Xbox-game-trainer (GPL-3.0 with attribution, LICENSE 7(b)).
+// Julia's Trainer Mod Loader, by edupode: https://github.com/edupode/Xbox-game-trainer (GPL-3.0 with attribution, LICENSE 7(b)).
 //
 // The save creator: a new save slot made from an open save, next to it, in the layout the VIctory engine keeps its
 // saves in (crates/victory-hle/src/modules/xgamesave.rs): a folder "<name>~<FNV-1a 64 of the name>", in it "v1"

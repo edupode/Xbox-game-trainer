@@ -1,6 +1,6 @@
 # Credits
 
-**Xbox Game Trainer** — made by **[edupode](https://github.com/edupode)**.
+**Julia's Trainer Mod Loader** — made by **[edupode](https://github.com/edupode)**.
 If you use this work, or any part of it, credit edupode and link https://github.com/edupode/Xbox-game-trainer.
 The credits are part of the program (the F8 page, the overlay, the launcher and the log show them): keep them.
 Community: https://discord.gg/gtaport

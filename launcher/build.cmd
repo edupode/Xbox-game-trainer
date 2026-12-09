@@ -1,5 +1,5 @@
 @echo off
-rem Builds XboxGameTrainer.exe with the C# compiler that ships with Windows, the trainer DLL inside it.
+rem Builds JuliasTrainerModLoader.exe with the C# compiler that ships with Windows, the trainer DLL inside it.
 rem   build.cmd <path to victory_cheats.dll> [out.exe]
 setlocal
 set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"

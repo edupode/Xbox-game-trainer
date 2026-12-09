@@ -1,9 +1,9 @@
 //! The cheats in a VIctory build without mod API version 2: NV, NV-Next and Foxhound load every DLL of
-//! `%LOCALAPPDATA%\victory\mods`; other builds get the DLL from the Xbox Game Trainer launcher, which puts it
+//! `%LOCALAPPDATA%\victory\mods`; other builds get the DLL from the Julia's Trainer Mod Loader launcher, which puts it
 //! in the game when it starts. Nobody hands over the title's image, a frame call or a box to draw in, so the DLL
 //! finds the image itself, runs the page on a thread of its own and draws it in its own window.
 //!
-//! Xbox Game Trainer by edupode: https://github.com/edupode/Xbox-game-trainer
+//! Julia's Trainer Mod Loader by edupode: https://github.com/edupode/Xbox-game-trainer
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

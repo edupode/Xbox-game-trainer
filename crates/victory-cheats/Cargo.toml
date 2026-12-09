@@ -1,6 +1,6 @@
 [package]
 name = "victory-cheats"
-description = "Xbox Game Trainer by edupode: the F8 cheats menu (trainer, memory search, cheats table) as a DLL for any VIctory build."
+description = "Julia's Trainer Mod Loader by edupode: the F8 cheats menu (trainer, memory search, cheats table) as a DLL for any VIctory build."
 version.workspace = true
 authors.workspace = true
 repository.workspace = true

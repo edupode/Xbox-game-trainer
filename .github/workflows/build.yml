@@ -1,4 +1,4 @@
-# Builds the cheats DLL and XboxGameTrainer.exe on every push; a tag v* makes a release with both.
+# Builds the cheats DLL and JuliasTrainerModLoader.exe (also as XboxGameTrainer.exe) on every push; a tag v* makes a release with both.
 name: build
 on:
   push:
@@ -20,8 +20,9 @@ jobs:
         run: call "%GITHUB_WORKSPACE%\build.cmd"
       - uses: actions/upload-artifact@v4
         with:
-          name: xbox-game-trainer
+          name: julias-trainer-mod-loader
           path: |
+            JuliasTrainerModLoader.exe
             XboxGameTrainer.exe
             victory_cheats.dll
       - name: Release
@@ -29,6 +30,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            JuliasTrainerModLoader.exe
             XboxGameTrainer.exe
             victory_cheats.dll
           prerelease: ${{ contains(github.ref_name, '-') }}
