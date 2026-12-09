@@ -64,3 +64,8 @@ impl Edge {
         fired
     }
 }
+
+/// The key named by `name` in the mod's ini, or `default` when it is absent or not a key name.
+pub fn from_ini(ini: &crate::Ini, name: &str, default: u16) -> u16 {
+    vk_from_name(ini.get_str(name, "")).unwrap_or(default)
+}

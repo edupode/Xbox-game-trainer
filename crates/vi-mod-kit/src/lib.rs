@@ -9,6 +9,7 @@
 mod ini;
 pub mod keys;
 pub mod natives;
+pub mod space;
 #[doc(hidden)]
 pub mod start;
 

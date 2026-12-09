@@ -98,9 +98,11 @@ fn tick(ctx: &Ctx, now: u64) {
         let r = s.cfg.laser_range;
         let end = [eye[0] + dir[0] * r, eye[1] + dir[1] * r, eye[2] + dir[2] * r];
         let (a, b) = (vcells(eye), vcells(end));
+        // From, to (two cells each), damage, perfect accuracy, weapon, owner (two cells), audible, visible, speed
+        // (-1: the weapon's own).
         s.n.call(
             &n::SHOOT_SINGLE_BULLET_BETWEEN_COORDS,
-            &mut [a[0], a[1], b[0], b[1], u64::from(s.cfg.laser_damage), 1, u64::from(s.weapon), h[0], h[1], 0, fcell(-1.0), 1],
+            &mut [a[0], a[1], b[0], b[1], u64::from(s.cfg.laser_damage), 1, u64::from(s.weapon), h[0], h[1], 1, 0, fcell(-1.0)],
         );
         s.counts.0 += 1;
     }
@@ -117,7 +119,9 @@ fn tick(ctx: &Ctx, now: u64) {
             let Some(eh) = world::handle(base, e) else { continue };
             let f = vcells(push(pos, p, s.cfg.smash_force));
             let zero = vcells([0.0; 3]);
-            s.n.call(&n::APPLY_FORCE_TO_ENTITY, &mut [eh[0], eh[1], 1, f[0], f[1], zero[0], zero[1], 0, 0, 0, 0, 1, 1]);
+            // Kind 1 (an impulse), the force, no offset, bone 0, world direction, upward pull ignored, scaled by the
+            // mass (so a car flies like a person), synced.
+            s.n.call(&n::APPLY_FORCE_TO_ENTITY, &mut [eh[0], eh[1], 1, f[0], f[1], zero[0], zero[1], 0, 0, 1, 1, 0, 1]);
             hit += 1;
         }
         let at = vcells([pos[0], pos[1], pos[2] - 0.9]);

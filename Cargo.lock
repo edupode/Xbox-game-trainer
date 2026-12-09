@@ -45,6 +45,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "mod-body-swap"
+version = "1.0.0"
+dependencies = [
+ "vi-mod-kit",
+]
+
+[[package]]
+name = "mod-car-glass"
+version = "1.0.0"
+dependencies = [
+ "vi-mod-kit",
+]
+
+[[package]]
 name = "mod-doors"
 version = "1.0.1"
 dependencies = [
@@ -53,6 +67,20 @@ dependencies = [
 
 [[package]]
 name = "mod-example"
+version = "1.0.0"
+dependencies = [
+ "vi-mod-kit",
+]
+
+[[package]]
+name = "mod-gravity-gun"
+version = "1.0.0"
+dependencies = [
+ "vi-mod-kit",
+]
+
+[[package]]
+name = "mod-low-gravity"
 version = "1.0.0"
 dependencies = [
  "vi-mod-kit",
@@ -245,14 +273,14 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vi-game"
-version = "1.7.1"
+version = "1.8.0"
 dependencies = [
  "windows-sys",
 ]
 
 [[package]]
 name = "vi-mod-kit"
-version = "1.7.1"
+version = "1.8.0"
 dependencies = [
  "vi-game",
  "victory-mod-api",
@@ -261,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "victory-cheats"
-version = "1.7.1"
+version = "1.8.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -272,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "victory-mod-api"
-version = "1.7.1"
+version = "1.8.0"
 
 [[package]]
 name = "windows-link"
