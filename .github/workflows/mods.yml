@@ -91,11 +91,18 @@ jobs:
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: |
-          $meta = Get-Content "$env:RUNNER_TEMP/mod.json" -Raw | ConvertFrom-Json
-          $en = $meta.name.en
+          $meta = Get-Content "$env:RUNNER_TEMP/mod.json" -Raw -Encoding utf8 | ConvertFrom-Json
+          # English first, then Portuguese, then the other languages' names.
+          function Pick($o, $lang) { if ($o -and $o.$lang) { $o.$lang } elseif ($o) { $o.en } else { '' } }
           $version = '${{ steps.mod.outputs.version }}'
+          $new = $version -eq '1.0.0'
           $url = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
-          $what = if ($version -eq '1.0.0') { 'New mod' } else { 'Mod update' }
-          $how = if ($version -eq '1.0.0') { 'open the trainer, Mods, Install' } else { 'open the trainer, Mods, Update' }
-          $text = "$what for Julia's Trainer Mod Loader: **$en** $version - $how.`n$($meta.description.en)`n$url"
+          $en = Pick $meta.name 'en'; $pt = Pick $meta.name 'pt'
+          $lines = @()
+          $lines += if ($new) { "**New mod** for Julia's Trainer Mod Loader: **$en** $version - open the trainer, Mods, Install." } else { "**Mod update** for Julia's Trainer Mod Loader: **$en** $version - open the trainer, Mods, Update." }
+          $lines += (Pick $meta.description 'en')
+          $lines += if ($new) { "PT: **Novo mod**: **$pt** - abre o trainer, Mods, Instalar. $(Pick $meta.description 'pt')" } else { "PT: **Atualização**: **$pt** - abre o trainer, Mods, Atualizar. $(Pick $meta.description 'pt')" }
+          $lines += "FR: $(Pick $meta.name 'fr') · ES: $(Pick $meta.name 'es') · DE: $(Pick $meta.name 'de') · IT: $(Pick $meta.name 'it')"
+          $lines += $url
+          $text = $lines -join "`n"
           ./.github/announce.ps1 -Text $text
