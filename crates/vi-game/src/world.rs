@@ -56,6 +56,19 @@ pub fn live_slots(flags: &[u32], mask: u32) -> Vec<usize> {
     (0..flags.len()).filter(|&i| mask & !flags[i] == 0).collect()
 }
 
+/// A pool of the game's: how big each item is, and where its live items are.
+pub struct Pool {
+    pub stride: usize,
+    pub items: Vec<usize>,
+}
+
+/// The pool whose pointer is in the global at `global` (an rva), with the layout of the ped and vehicle pools.
+pub fn pool(base: usize, global: u32) -> Option<Pool> {
+    let pool = rd_u64(base + global as usize).map(|p| p as usize).filter(|&p| p != 0)?;
+    let stride = rd_u32(pool + POOL_STRIDE)? as usize;
+    Some(Pool { stride, items: live(base, global) })
+}
+
 fn live(base: usize, global: u32) -> Vec<usize> {
     let Some(pool) = rd_u64(base + global as usize).map(|p| p as usize).filter(|&p| p != 0) else { return Vec::new() };
     let (Some(storage), Some(stride), Some(cap), Some(flags), Some(mask)) =

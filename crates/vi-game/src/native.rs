@@ -52,7 +52,8 @@ pub fn handler_ok(base: usize, rva: u32, hash: u64) -> bool {
     let Some(b) = crate::mem::rd_bytes(base + rva as usize, 0x100) else { return false };
     let mut held = vec![0x48, 0xB9];
     held.extend_from_slice(&hash.to_le_bytes());
-    let checks = b[..16].windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]);
+    // The args check comes first, after at most a few saves (two xmm saves put it at byte 17).
+    let checks = b[..32].windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]);
     checks && b.windows(held.len()).any(|w| w == held.as_slice())
 }
 

@@ -102,3 +102,16 @@ fn the_first_module_hooks_and_the_next_one_joins() {
     assert_eq!(b, thread::Attach::Joined);
     assert_eq!(thread::registered(), 2);
 }
+
+#[test]
+fn a_handler_that_saves_xmm_registers_first_still_passes() {
+    // APPLY_PED_DAMAGE_PACK: push rsi; sub rsp,50h; two vmovaps saves; then cmp dword [rcx+10h],0 at byte 17.
+    let hash = 0x7734_F6C0_B920_6E78u64;
+    let mut code = vec![0xCCu8; 0x100];
+    code[..21].copy_from_slice(&[
+        0x56, 0x48, 0x83, 0xec, 0x50, 0xc5, 0xf8, 0x29, 0x7c, 0x24, 0x40, 0xc5, 0xf8, 0x29, 0x74, 0x24, 0x30, 0x83, 0x79, 0x10, 0x00,
+    ]);
+    code[140..142].copy_from_slice(&[0x48, 0xB9]);
+    code[142..150].copy_from_slice(&hash.to_le_bytes());
+    assert!(native::handler_ok(code.as_ptr() as usize, 0, hash));
+}
