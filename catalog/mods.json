@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-09T18:06:59Z",
+  "updated": "2026-12-09T18:52:48Z",
   "mods": [
     {
       "id": "doors",
@@ -55,6 +55,45 @@
       "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-quick-shower-v1.0.1/quick-shower.dll",
       "sha256": "b12730ba454658ff6c284381fdc3dba8c9fddbcbe45548918a8fb31509cd32a0",
       "size": 253440
+    },
+    {
+      "id": "superpowers",
+      "name": {
+        "en": "Superpowers",
+        "pt": "Superpoderes",
+        "fr": "Superpouvoirs",
+        "es": "Superpoderes",
+        "de": "Superkräfte",
+        "it": "Superpoteri"
+      },
+      "description": {
+        "en": "Fly, fire a laser from your eyes and throw everyone around with a shockwave, invincible. By @edupode, after the superhero script mods of GTA V.",
+        "pt": "Voa, dispara um laser dos olhos e atira toda a gente pelo ar com uma onda de choque, invencível. Por @edupode, a partir dos mods de super-herói do GTA V.",
+        "fr": "Vole, tire un laser avec les yeux et projette tout le monde avec une onde de choc, invincible. Par @edupode.",
+        "es": "Vuela, dispara un láser con los ojos y lanza a todos por los aires con una onda expansiva, invencible. Por @edupode.",
+        "de": "Fliege, schieße einen Laser aus den Augen und wirf alle mit einer Schockwelle durch die Luft, unverwundbar. Von @edupode.",
+        "it": "Vola, spara un laser dagli occhi e scaraventa tutti con un'onda d'urto, invincibile. Di @edupode."
+      },
+      "keys": {
+        "en": "G: fly on/off (W flies where you look, SHIFT faster) · X held: eye laser · Z: shockwave. Change them in superpowers.ini.",
+        "pt": "G: voar sim/não (W voa para onde olhas, SHIFT mais rápido) · X premido: laser dos olhos · Z: onda de choque. Muda-as no superpowers.ini.",
+        "fr": "G : voler (W avance où tu regardes, MAJ plus vite) · X maintenu : laser · Z : onde de choc.",
+        "es": "G: volar (W vuela hacia donde miras, SHIFT más rápido) · X mantenida: láser · Z: onda expansiva.",
+        "de": "G: Fliegen an/aus (W fliegt in Blickrichtung, UMSCHALT schneller) · X halten: Laser · Z: Schockwelle.",
+        "it": "G: volo sì/no (W vola dove guardi, MAIUSC più veloce) · X tenuto: laser · Z: onda d'urto."
+      },
+      "author": "edupode",
+      "license": "GPL-3.0-or-later",
+      "source": "https://github.com/edupode/Xbox-game-trainer/tree/main/mods/superpowers",
+      "game_exe": [
+        "1.0.2.1"
+      ],
+      "min_launcher": "1.7.0",
+      "conflicts": [],
+      "version": "1.0.0",
+      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-superpowers-v1.0.0/superpowers.dll",
+      "sha256": "802901aae80aeedaea94b8e922cfb948070956497658116307635fee99415910",
+      "size": 271872
     },
     {
       "id": "zombies",
