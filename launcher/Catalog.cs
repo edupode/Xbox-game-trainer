@@ -21,7 +21,7 @@ namespace XboxGameTrainer
         public string Id, Version, Author, License, Source, File, Sha256, MinLauncher;
         public long Size;
         public string[] GameExe = new string[0], Conflicts = new string[0];
-        public Dictionary<string, string> Names = new Dictionary<string, string>(), Descriptions = new Dictionary<string, string>();
+        public Dictionary<string, string> Names = new Dictionary<string, string>(), Descriptions = new Dictionary<string, string>(), KeysText = new Dictionary<string, string>();
 
         static string Pick(Dictionary<string, string> d, string lang, string fallback)
         {
@@ -33,6 +33,10 @@ namespace XboxGameTrainer
 
         public string Name(string lang) { return Pick(Names, lang, Id); }
         public string Description(string lang) { return Pick(Descriptions, lang, ""); }
+        /// How to use it (its keys), in the language; empty when the mod lists none.
+        public string Keys(string lang) { return Pick(KeysText, lang, ""); }
+        /// The author as the mod is credited: a plain user name gets an @ (every mod of the catalog credits @edupode).
+        public string Credit { get { return string.IsNullOrEmpty(Author) ? "" : Author.IndexOf(' ') < 0 && !Author.StartsWith("@") ? "@" + Author : Author; } }
     }
 
     class CatalogList
@@ -141,7 +145,7 @@ namespace XboxGameTrainer
                     Id = Str(e, "id"), Version = Str(e, "version"), Author = Str(e, "author"), License = Str(e, "license"),
                     Source = Str(e, "source"), File = Str(e, "file"), Sha256 = (Str(e, "sha256") ?? "").ToLowerInvariant(),
                     MinLauncher = Str(e, "min_launcher"), GameExe = Strs(e, "game_exe"), Conflicts = Strs(e, "conflicts"),
-                    Names = Langs(e, "name"), Descriptions = Langs(e, "description"),
+                    Names = Langs(e, "name"), Descriptions = Langs(e, "description"), KeysText = Langs(e, "keys"),
                 };
                 m.Size = e.TryGetValue("size", out v) && v is double ? (long)(double)v : 0;
                 string why = null;

@@ -200,8 +200,9 @@ namespace XboxGameTrainer
             {
                 var m = r.Mod;
                 name.Text = m.Name(App.Lang);
-                about.Text = m.Description(App.Lang);
-                details.Text = App.L("By ", "Por ") + m.Author + " - " + m.License + "\r\n"
+                var keys = m.Keys(App.Lang);
+                about.Text = m.Description(App.Lang) + (keys.Length > 0 ? "\r\n\r\n" + App.L("How to use: ", "Como usar: ") + keys : "");
+                details.Text = App.L("By ", "Por ") + m.Credit + " - " + m.License + "\r\n"
                     + App.L("For the game ", "Para o jogo ") + string.Join(", ", m.GameExe) + "\r\n"
                     + (Catalog.TooOld(m.MinLauncher, App.Version) ? App.L("Needs Julia's Trainer Mod Loader ", "Precisa do Julia's Trainer Mod Loader ") + m.MinLauncher + "\r\n" : "")
                     + App.L("Source: ", "Codigo: ") + m.Source;

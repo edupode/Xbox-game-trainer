@@ -89,10 +89,13 @@ namespace XboxGameTrainer
             Check(mixed.Mods.Count == 1 && mixed.Mods[0].Id == "doors", "a file outside our releases and a bad id are refused");
 
             // The release workflow's step: a mod's entry from its mod.json, its DLL and its tag.
-            var meta = "{\"id\":\"doors\",\"name\":{\"en\":\"Doors\"},\"author\":\"edupode\",\"license\":\"GPL-3.0-or-later\",\"game_exe\":[\"1.0.2.1\"],\"min_launcher\":\"1.7.0\"}";
+            var meta = "{\"id\":\"doors\",\"name\":{\"en\":\"Doors\"},\"author\":\"edupode\",\"license\":\"GPL-3.0-or-later\",\"game_exe\":[\"1.0.2.1\"],\"min_launcher\":\"1.7.0\",\"keys\":{\"en\":\"F9: open\",\"pt\":\"F9: abrir\"}}";
             var when = new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
             var set = Catalog.Parse(Catalog.WithMod(ListJson(1, "2026-12-09T12:00:00Z"), meta, file, "mod-doors-v1.2.0", when));
             Check(set.Mods.Count == 1 && set.Mods[0].Version == "1.2.0" && set.Mods[0].Sha256 == Sha(file) && set.Mods[0].Size == file.Length, "WithMod adds the mod from its tag and DLL");
+            Check(set.Mods[0].Keys("pt") == "F9: abrir" && set.Mods[0].Keys("de") == "F9: open", "the keys travel from mod.json, in the language, English when missing");
+            Check(set.Mods[0].Credit == "@edupode", "the author is credited as @edupode");
+            Check(Catalog.Parse(ListJson(1, "2026-12-09T12:00:00Z")).Mods.All(x => x.Keys("en") == ""), "a mod without keys has none");
             Check(set.Mods[0].File == Prefix + "mod-doors-v1.2.0/doors.dll" && set.Updated == when, "with its release link and the time");
             var again = Catalog.Parse(Catalog.WithMod(Catalog.WithMod(ListJson(1, "2026-12-09T12:00:00Z"), meta, file, "mod-doors-v1.2.0", when), meta, file, "mod-doors-v1.3.0", when.AddDays(1)));
             Check(again.Mods.Count == 1 && again.Mods[0].Version == "1.3.0", "a new version replaces the old entry");
