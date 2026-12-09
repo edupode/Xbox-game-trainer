@@ -37,10 +37,25 @@ jobs:
             JuliasTrainerModLoader.exe
             XboxGameTrainer.exe
             victory_cheats.dll
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # docs/ANNOUNCEMENT.md only when its first line names this version, so old notes are never reused.
+          $notes = "Julia's Trainer Mod Loader $env:TAG. Download JuliasTrainerModLoader.exe (or XboxGameTrainer.exe, the same program under its old name) and run it."
+          if (Test-Path docs/ANNOUNCEMENT.md) {
+            $written = (Get-Content docs/ANNOUNCEMENT.md -Raw).Trim()
+            if (($written -split "`n")[0] -match [regex]::Escape($env:TAG.TrimStart('v'))) { $notes = $written }
+          }
+          Set-Content -Path "$env:RUNNER_TEMP/notes.md" -Value $notes -Encoding utf8
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: Julia's Trainer Mod Loader ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/notes.md
           files: |
             JuliasTrainerModLoader.exe
             XboxGameTrainer.exe
@@ -54,7 +69,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $url = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
-          $text = "Julia's Trainer Mod Loader $env:TAG saiu / is out: $url"
+          $text = "Julia's Trainer Mod Loader $env:TAG is out: $url"
           # The written text only when it is about this version (its first line names it), so an old one is never posted again.
           if (Test-Path docs/ANNOUNCEMENT.md) {
             $written = (Get-Content docs/ANNOUNCEMENT.md -Raw).Trim()

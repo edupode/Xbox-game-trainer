@@ -92,7 +92,10 @@ jobs:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: |
           $meta = Get-Content "$env:RUNNER_TEMP/mod.json" -Raw | ConvertFrom-Json
-          $en = $meta.name.en; $pt = if ($meta.name.pt) { $meta.name.pt } else { $en }
+          $en = $meta.name.en
+          $version = '${{ steps.mod.outputs.version }}'
           $url = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
-          $text = "Novo mod no Julia's Trainer Mod Loader: **$pt** ${{ steps.mod.outputs.version }}`nNew mod: **$en** - open the trainer, Mods, Install.`n$url"
+          $what = if ($version -eq '1.0.0') { 'New mod' } else { 'Mod update' }
+          $how = if ($version -eq '1.0.0') { 'open the trainer, Mods, Install' } else { 'open the trainer, Mods, Update' }
+          $text = "$what for Julia's Trainer Mod Loader: **$en** $version - $how.`n$($meta.description.en)`n$url"
           ./.github/announce.ps1 -Text $text
