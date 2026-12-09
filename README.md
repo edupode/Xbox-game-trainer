@@ -58,6 +58,23 @@ Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **lett
 - The game normally cuts the pocket to **$20,000** when a save loads. The trainer lifts that limit when the game starts, so **keep the trainer on when you load a save with more**: loaded without it, the pocket goes back to $20,000.
 - **$50,000,000 a box at most** (pocket, stash, account). The game adds money in 32-bit numbers: with higher limits (1.2.0 and 1.3.0 used 999,999,999) the bank showed a negative account limit. A save with more is cut to $50,000,000 when it loads with 1.3.1.
 
+## Mods (1.7.0)
+
+The **Mods** button opens the catalog: mods made for the loader, downloaded and checked (signed list, SHA-256 of every
+file) and installed on any build with one click; **Remove** takes them out again. Mods run beside the F8 cheats, off
+the same hook.
+
+| Mod | What it does |
+|---|---|
+| **Zombies** | The people shamble, bloodied, and come for you when they hear you: walking is quiet, running and shooting are not. Broken cars stand on the roads, the fog stays, the far lights go out. |
+| **Every door opens** | Locked doors open. `force = on` also opens the ones a mission keeps shut. |
+| **Quick shower** | Showers take a fraction of the time. |
+
+> 🧪 **Being tested.** The three mods were built and checked against the game's code, not yet played. Tell us on
+> [Discord](https://discord.gg/gtaport) what works.
+
+Make your own: [`crates/vi-mod-kit`](crates/vi-mod-kit) and the examples in [`mods/`](mods).
+
 ## Save editor
 
 The **Save editor** button in the launcher opens your saves (it finds the game's save folders by itself, or you
@@ -85,6 +102,8 @@ pick one):
   part of the save and which tab it belongs to, and, for a value nobody has worked out yet, how to find out safely
   (compare two saves). About 100 of the save's own keys and 20 of its parts are explained, plus every name the
   editor knows; unnamed keys get a short label in the tree.
+- **New save** (1.7.0): the new save's name is cleaned and cut to what the game holds, and the save is read back
+  from the disk before it shows in the list.
 - **Six languages** (1.6.0): English, Português, Français, Español, Deutsch and Italiano, picked from the menu at
   the top right of the trainer and of the save editor (or `--lang fr`); every text of both windows is translated.
 - **Export JSON / Import JSON**: the whole save as a text file, to change anything else by hand and put it back.

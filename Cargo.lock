@@ -231,14 +231,14 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vi-game"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "windows-sys",
 ]
 
 [[package]]
 name = "vi-mod-kit"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "vi-game",
  "victory-mod-api",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "victory-cheats"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "victory-mod-api"
-version = "1.6.0"
+version = "1.7.0"
 
 [[package]]
 name = "windows-link"

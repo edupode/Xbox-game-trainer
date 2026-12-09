@@ -58,6 +58,23 @@ Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valo
 - O jogo corta o bolso a **$20.000** quando carrega um save. O trainer tira esse limite quando o jogo arranca, por isso **tem o trainer ligado quando carregares um save com mais**: sem ele, o bolso volta a $20.000.
 - **$50.000.000 por caixa no máximo** (bolso, esconderijo, conta). O jogo soma o dinheiro em números de 32 bits: com limites mais altos (a 1.2.0 e a 1.3.0 usavam 999.999.999) o banco mostrava um limite da conta negativo. Um save com mais fica com $50.000.000 quando carrega com a 1.3.1.
 
+## Mods (1.7.0)
+
+O botão **Mods** abre o catálogo: mods feitos para o loader, descarregados e verificados (lista assinada, SHA-256 de
+cada ficheiro) e instalados em qualquer build com um clique; **Remover** tira-os outra vez. Os mods correm ao lado dos
+cheats do F8, no mesmo hook.
+
+| Mod | O que faz |
+|---|---|
+| **Zumbis** | As pessoas arrastam-se, cheias de sangue, e vêm atrás de ti quando te ouvem: andar é silencioso, correr e disparar não. Carros partidos parados nas estradas, nevoeiro que não sai, as luzes ao longe apagadas. |
+| **Todas as portas abrem** | As portas trancadas abrem. `force = on` abre também as que uma missão mantém fechadas. |
+| **Banho rápido** | Os banhos demoram uma fração do tempo. |
+
+> 🧪 **Em testes.** Os três mods foram feitos e verificados contra o código do jogo, ainda não jogados. Diz-nos no
+> [Discord](https://discord.gg/gtaport) o que funciona.
+
+Faz o teu: [`crates/vi-mod-kit`](crates/vi-mod-kit) e os exemplos em [`mods/`](mods).
+
 ## Editor de saves
 
 O botão **Editor de saves** do launcher abre os teus saves (encontra sozinho as pastas de saves do jogo, ou escolhes
@@ -85,6 +102,8 @@ uma):
   guarda, a que parte do save e a que aba pertence e, para um valor que ainda ninguém decifrou, como o descobrir com
   segurança (comparar dois saves). Cerca de 100 chaves do save e 20 das suas partes explicadas, mais todos os nomes
   que o editor conhece; as chaves sem nome ganham uma etiqueta curta na árvore.
+- **Save novo** (1.7.0): o nome do save novo é limpo e cortado ao que o jogo guarda, e o save é lido de volta do
+  disco antes de aparecer na lista.
 - **Seis línguas** (1.6.0): English, Português, Français, Español, Deutsch e Italiano, escolhidas no menu do canto
   superior direito do trainer e do editor de saves (ou `--lang fr`); todos os textos das duas janelas traduzidos.
 - **Exportar JSON / Importar JSON**: o save inteiro num ficheiro de texto, para mudar o resto à mão e voltar a pô-lo.
