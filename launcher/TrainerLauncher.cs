@@ -353,14 +353,14 @@ namespace XboxGameTrainer
         public string Exe;
         public Build Kind;
         public DateTime Start;
-        public bool Injected, Tried;
+        public bool Injected, Tried, ModsTried;
         public string Note = "";
     }
 
     class MainForm : PsForm
     {
         readonly StepView engine = new StepView(), kind = new StepView(), install = new StepView(), update = new StepView(), game = new StepView();
-        readonly PsButton go, pick, remove, discord, saves;
+        readonly PsButton go, pick, remove, discord, saves, mods;
         PsButton lang;
         readonly PsToggle logsBox;
         readonly PsLabel sub, logsText, logsNote;
@@ -445,9 +445,15 @@ namespace XboxGameTrainer
                 using (var f = new SaveEditorForm()) { f.StartPosition = FormStartPosition.CenterParent; f.ShowDialog(this); }
                 Texts(); // the language may have been changed in there
             };
+            mods = new PsButton("", false) { Location = new Point(PillLeft, y) };
+            mods.Click += (s, e) =>
+            {
+                using (var f = new ModsForm(engineExe)) { f.StartPosition = FormStartPosition.CenterParent; f.ShowDialog(this); }
+            };
             Controls.Add(discord);
             Controls.Add(discordLink);
             Controls.Add(saves);
+            Controls.Add(mods);
             y += 58;
 
             // The credits: part of the program, on its main window, always.
@@ -517,6 +523,10 @@ namespace XboxGameTrainer
             saves.Text = App.L("Save editor", "Editor de saves");
             saves.Width = saves.Fit(180);
             saves.Left = PillRight - saves.Width;
+            mods.Text = App.L("Mods", "Mods");
+            mods.Width = mods.Fit(110);
+            mods.Left = saves.Left - 6 - mods.Width;
+            discordLink.Visible = discordLink.Left + discordLink.PreferredWidth < mods.Left - 8;
 
             credit.Text = App.L("Made by edupode. Using this work? Credit edupode and link the repository: ", "Feito por edupode. Vais usar este trabalho? Da os creditos ao edupode e poe o link do repositorio: ") + App.Credits;
             credit.Links.Clear();
@@ -771,6 +781,13 @@ namespace XboxGameTrainer
                     try { if (p.Handle == IntPtr.Zero) s.Note = "no handle"; } catch (Exception) { } // opened now, for its exit code
                     s.Kind = Builds.Of(s.Exe);
                     sessions[p.Id] = s;
+                }
+                // The catalog's mods that are on, for builds that load no mods folder (after the trainer's turn).
+                if (s.Tried && !s.ModsTried && (s.Kind == Build.Other || s.Kind == Build.BuiltIn))
+                {
+                    s.ModsTried = true;
+                    var put = Mods.InjectInto(p);
+                    if (put != null) s.Note += "; " + put;
                 }
                 if (s.Tried || s.Kind == Build.BuiltIn || s.Kind == Build.ModsFolder) { s.Tried = true; continue; }
                 // A moment for the process to set itself up (and for NV-like builds to load their mods folder).
