@@ -8,6 +8,7 @@
 
 mod ini;
 #[doc(hidden)]
+pub mod keys;
 pub mod start;
 
 pub use ini::Ini;
