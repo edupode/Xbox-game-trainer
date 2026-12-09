@@ -216,6 +216,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vi-mod-kit"
+version = "1.6.0"
+dependencies = [
+ "vi-game",
+ "victory-mod-api",
+ "windows-sys",
+]
+
+[[package]]
 name = "victory-cheats"
 version = "1.6.0"
 dependencies = [
