@@ -68,8 +68,16 @@ namespace XboxGameTrainer
         public const string ReleasePrefix = "https://github.com/edupode/Xbox-game-trainer/releases/download/";
         public const int Format = 1;
 
-        /// The keys a catalog may be signed with (edupode's; more than one so a key can be replaced).
-        public static byte[][] Keys = new byte[0][];
+        /// The keys a catalog may be signed with (edupode's, made 2026-12-09; its seed is only in the repository's
+        /// CATALOG_SIGNING_KEY secret). More than one may be listed, so a key can be replaced.
+        public static byte[][] Keys = { FromHex("2e9692c8f0f24b9467013733c00eaf0d79d7706268800b14aed789d9aa1b54cb") };
+
+        static byte[] FromHex(string h)
+        {
+            var b = new byte[h.Length / 2];
+            for (int i = 0; i < b.Length; i++) b[i] = Convert.ToByte(h.Substring(i * 2, 2), 16);
+            return b;
+        }
 
         static readonly Regex IdRule = new Regex("^[a-z0-9-]{1,40}$");
         static readonly Regex ShaRule = new Regex("^[0-9a-f]{64}$");

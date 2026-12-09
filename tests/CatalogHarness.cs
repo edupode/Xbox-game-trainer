@@ -59,6 +59,12 @@ namespace XboxGameTrainer
             Check(sig.SequenceEqual(Hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")), "RFC 8032 test 1: the signature");
             Check(Ed25519.Verify(new byte[0], sig, pub), "RFC 8032 test 1: verifies");
 
+            // The catalog in the repository is signed with a key the launcher knows.
+            var repo = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Environment.GetEnvironmentVariable("JTML_REPO") ?? "."));
+            var shipped = Path.Combine(repo, "catalog", "mods.json");
+            Check(Catalog.Keys.Length >= 1 && File.Exists(shipped) && Catalog.Check(File.ReadAllBytes(shipped), File.ReadAllBytes(shipped + ".sig"), Catalog.Keys), "catalog/mods.json is signed with the launcher's key");
+            Check(Catalog.Parse(File.ReadAllText(shipped)).Format == Catalog.Format, "and is of the launcher's format");
+
             var key = Hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb");
             var keyPub = Ed25519.PublicKey(key);
             Catalog.Keys = new[] { keyPub };

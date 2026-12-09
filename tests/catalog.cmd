@@ -7,4 +7,5 @@ set "OUT=%TEMP%\jtml-catalog-harness.exe"
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /out:"%OUT%" /reference:System.Core.dll /reference:System.Numerics.dll ^
   "%~dp0..\launcher\Catalog.cs" "%~dp0..\launcher\Ed25519.cs" "%~dp0CatalogHarness.cs"
 if errorlevel 1 exit /b 100
+set "JTML_REPO=%~dp0.."
 "%OUT%"
