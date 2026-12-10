@@ -131,3 +131,25 @@ if __name__ == '__main__':
         lines += ['f %d/%d/%d %d/%d/%d %d/%d/%d' % tuple(x + 1 + base for t in tri for x in (t, t, t)) for tri in tris]
         base += n
     open(sys.argv[3], 'w').write(chr(10).join(lines) + chr(10))
+
+
+def bone_lists(raw, virt):
+    """{vertex buffer offset: [bone name hashes]}: the drawable keeps (bone info, geometry) pointer pairs; the bone
+    info has the hash count as a u16 at +0x14 and the sorted hash list at +0x28; the geometry points (+8) to its
+    vertex buffer record, whose physical pointer is at +0x18. A vertex's bone number indexes that list."""
+    V = raw[:virt]; out = {}
+    isv = lambda p: p >> 28 == 5 and p - 0x50000000 < virt
+    for o in range(0, virt - 16, 8):
+        p1, p2 = struct.unpack_from('<QQ', V, o)
+        if not (isv(p1) and isv(p2)): continue
+        a, g = p1 - 0x50000000, p2 - 0x50000000
+        if a + 0x30 > virt or g + 0x10 > virt: continue
+        r = struct.unpack_from('<Q', V, g + 8)[0]
+        if not isv(r) or r - 0x50000000 + 0x20 > virt: continue
+        r -= 0x50000000
+        if struct.unpack_from('<H', V, r + 0xe)[0] != 9: continue
+        vb = struct.unpack_from('<Q', V, r + 0x18)[0]
+        hp = struct.unpack_from('<Q', V, a + 0x28)[0]; cnt = struct.unpack_from('<H', V, a + 0x14)[0]
+        if vb >> 28 != 6 or not isv(hp) or not 0 < cnt < 1024: continue
+        out[vb - 0x60000000] = list(struct.unpack_from('<%dI' % cnt, V, hp - 0x50000000))
+    return out

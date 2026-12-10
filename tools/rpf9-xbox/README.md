@@ -61,8 +61,23 @@ mostly in `packs.rpf/48`. A drawable (resource type 4) is, once decoded:
     bone number of the drawable) or bytes when the codec is 5
   - checked on Jason's head, t-shirt, jeans and boots: every triangle index in range, the stored normals agree with
     the surface (median dot 0.99 or more), UVs within 0..1, the pieces line up into one 1.84 m figure
-- **not decoded yet**: the drawable's bone list (bone number -> skeleton bone) and the skeleton itself, then writing
-  all of this back (an encoder) to put another model in a piece's place.
+- **bone lists: decoded**: each geometry has a (bone info, geometry) pointer pair; the bone info holds the count
+  (u16 at +0x14) and a sorted list of 32-bit bone name hashes (+0x28). A vertex's bone number indexes that list, so
+  pieces of the same rig (`mr1`) share bones by hash. `drdecode.bone_lists()` reads them.
+- **meshlet culling (from `CS_BatchCullMeshlets`)**: a meshlet's first dword holds its bounding sphere radius as a
+  half float in bits 16-31; its third and fourth dwords hold the sphere centre (12 bits per axis, `2^e / 2047 * q -
+  2^e` with `e = (d2 >> 28) + 7`) and an optional normal cone in bits 14-31 of the fourth (0 = never back-face culled).
+  Triangle dwords carry hardware edge flags in bits 21-23.
+- **writing: works (checked by reading back)**. Put a model in a piece's place:
+  1. `glbskin.py model.glb model.json` - a skinned glTF in its bind pose, Z up, facing -Y
+  2. `fitskin.py drdecode.py model.json fitted.json head.bin 0xd70 body_up.bin 0x1670 ...` - scales it to the game
+     body, turns its arms to the body's A pose and gives every vertex the bone hashes and weights of the nearest game
+     vertex (`mr1` body pieces as the source)
+  3. `drencode.py drdecode.py head.bin 0xd70 fitted.json out.raw` - new meshlets (with culling spheres), streams and
+     sorted bone lists in place of every geometry of the piece; the bounding boxes widen to the new mesh
+  Read back with drdecode, every triangle, position (0.01 mm), normal, UV and main bone comes back as written.
+- **not done yet**: serving the written piece to the game (an RPF9 entry writer, or an overlay in the runtime's file
+  reads), textures in the game's format, and the tangent angle (written as 0).
 
 ```
 python -I drawable/drdecode.py head.bin 0xd70 head.obj      # head.bin: written by --pull; 0xd70: its virt size
