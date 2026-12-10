@@ -48,6 +48,7 @@ It works with every VIctory build, without changing any of the build's files:
 | **Teleport** | To the map waypoint · 10 m ahead · save places and go back to them · home mailbox, home safe and a product stash for every player |
 | **World** | Time of day · freeze time · any weather · **wind 0-40 m/s** · slow motion · **people and traffic density** (fewer = more FPS) · put out the fires around |
 | **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area · bodyguards · blow up the cars around · explosion ahead · pop the heads around · **hands up, everyone** · **everyone cowers** · people run from you |
+| **18+ (adults only)** | ⚠️ **Nudity. For adult players only (18+).** Take your clothes off · everyone around naked. Only characters the game names as adults are ever undressed, never children; anyone else stays dressed |
 | **Memory** | Search the game's memory for a value, keep it, set it, freeze it · named values from `cheats.txt` |
 
 Keys: **Up/Down** pick, **Enter** does it, **Left/Right** change a value, **letters** jump in lists, **Page Up/Down** ten at a time, **Esc** or **F8** close.

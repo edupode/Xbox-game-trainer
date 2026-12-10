@@ -48,6 +48,7 @@ Funciona com todas as builds VIctory, sem mudar nenhum ficheiro da build:
 | **Teleporte** | Para o ponto marcado no mapa · 10 m em frente · gravar sítios e voltar a eles · caixa do correio e cofre de casa e um esconderijo de produto para cada jogador |
 | **Mundo** | Hora do dia · parar o tempo · qualquer tempo (meteorologia) · **vento 0-40 m/s** · câmara lenta · **densidade de pessoas e trânsito** (menos = mais FPS) · apagar os fogos à volta |
 | **Caos** | Armar toda a gente · motim · todos contra ti · atirar carros ou pessoas ao ar · limpar a zona · guarda-costas · rebentar os carros à volta · explosão à frente · rebentar as cabeças à volta · **mãos no ar, toda a gente** · **toda a gente encolhida de medo** · as pessoas fogem de ti |
+| **18+ (só adultos)** | ⚠️ **Nudez. Só para jogadores adultos (18+).** Tirar a tua roupa · toda a gente à volta nua. Só personagens que o jogo diz serem adultos ficam sem roupa, nunca crianças; os outros ficam vestidos |
 | **Memória** | Procurar um valor na memória do jogo, guardá-lo, mudá-lo, congelá-lo · valores com nome do `cheats.txt` |
 
 Teclas: **Cima/Baixo** escolhe, **Enter** faz, **Esquerda/Direita** muda um valor, **letras** saltam nas listas, **Page Up/Down** de dez em dez, **Esc** ou **F8** fecha.

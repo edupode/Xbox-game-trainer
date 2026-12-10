@@ -13,6 +13,11 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use super::{Site, base, cheats, entity_id, lock, note, rd_f32, rd_u32, rd_u64, works};
 
+#[path = "adults.rs"]
+mod adults;
+#[path = "naked.rs"]
+mod naked;
+
 // --- The game's functions (VIper's map; the bytes each starts with in 1.0.2.1) -------------------------
 
 const GET_ARCHETYPE_FROM_HASH: Site = Site { name: "GET_ARCHETYPE_FROM_HASH", rva: 0x000B_F810, bytes: &[0x56, 0x57, 0x55, 0x53, 0x48, 0x85, 0xc9, 0x74, 0x4b, 0x44, 0x8b, 0x15, 0xb4, 0x64, 0x61, 0x07] };
@@ -271,7 +276,8 @@ pub(super) const SITES: &[Site] = &[
     EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST, PED_WEAPON_MGR_COMPONENT, CLOCK_SET_TIME, CLOCK_IS_PAUSED,
     WEATHER_INDEX, WEATHER_TYPES_READ, WEATHER_RESET_FORCED, WEATHER_SET_NOW_PERSIST, WEATHER_CLEAR_PERSIST,
     TIME_SCALE_SET, WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, VEHICLE_DELETE, PED_DELETE, PED_CAN_BE_DELETED,
-    ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT,
+    ENTITY_SCRIPT_OWNER, VEHICLE_NONRANDOM_OCCUPANT, naked::GET_PED_METAPED_DATA, naked::IS_BASE_BODY_CAT,
+    naked::METAPED_REMOVE_CATEGORIES, naked::IS_PED_PROTAG_MALE, naked::IS_PED_PROTAG_FEMALE, naked::IS_PED_DEAD, naked::GET_METAPED_TYPE,
 ];
 
 /// The ped class's virtual `SetPosition(entity, float4*, bool, bool, bool warp)` (vehicles have it at the same slot).
@@ -497,10 +503,12 @@ pub enum Toggle {
     BikeGrip,
     Ghost,
     Unflinching,
+    NakedMe,
+    NakedWorld,
 }
 
 impl Toggle {
-    pub const ALL: [Toggle; 20] = [
+    pub const ALL: [Toggle; 22] = [
         Toggle::Noclip,
         Toggle::FreezeClock,
         Toggle::CarNoDamage,
@@ -521,6 +529,8 @@ impl Toggle {
         Toggle::BikeGrip,
         Toggle::Ghost,
         Toggle::Unflinching,
+        Toggle::NakedMe,
+        Toggle::NakedWorld,
     ];
 
     pub fn label(self) -> &'static str {
@@ -545,6 +555,8 @@ impl Toggle {
             Toggle::BikeGrip => "NEVER FALL OFF BIKES (NO WINDSCREEN)",
             Toggle::Ghost => "GHOST (SEE-THROUGH)",
             Toggle::Unflinching => "SHRUG OFF HITS (NO FLINCHING)",
+            Toggle::NakedMe => "18+ NAKED (ADULTS ONLY)",
+            Toggle::NakedWorld => "18+ EVERYONE NAKED (ADULTS ONLY)",
         }
     }
 
@@ -573,11 +585,12 @@ impl Toggle {
             Toggle::BikeGrip => &[SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE.site, SET_PED_CONFIG_FLAG.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::Ghost => &[SET_ENTITY_ALPHA.site, RESET_ENTITY_ALPHA.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::Unflinching => &[SET_PED_CONFIG_FLAG.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Toggle::NakedMe | Toggle::NakedWorld => naked::NEEDS,
         }
     }
 }
 
-static TOGGLES: [AtomicBool; 20] = [const { AtomicBool::new(false) }; 20];
+static TOGGLES: [AtomicBool; 22] = [const { AtomicBool::new(false) }; 22];
 /// The ped config flags Open Menyoo sets to keep the player on a bike or in a car through a crash, each with the
 /// value it takes when on (the opposite when off): 3, 90, 125, 1107 on; 21 and 37 off.
 const BIKE_GRIP_FLAGS: &[(u64, bool)] = &[(3, true), (21, false), (37, false), (90, true), (125, true), (1107, true)];
@@ -2258,6 +2271,7 @@ pub(super) fn service(ped: usize, now: u64) {
         return;
     }
     new_switches(ped);
+    naked::tick(ped);
     s.checked = now;
     // Held: a stopped clock, slow motion, the weather, the vehicle's damage.
     if available(Toggle::FreezeClock) {

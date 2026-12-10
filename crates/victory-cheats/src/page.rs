@@ -243,13 +243,14 @@ fn named<H: Copy>(list: &[(H, String)], word: &str) -> Option<H> {
 }
 
 /// The trainer's sections, in the menu's order.
-const SECTIONS: [(&str, &[T]); 7] = [
+const SECTIONS: [(&str, &[T]); 8] = [
     ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Toggle(3), T::Toggle(4), T::Toggle(5), T::Toggle(8), T::Toggle(16), T::Toggle(19), T::Toggle(17), T::Toggle(18), T::Toggle(12), T::Toggle(13), T::Toggle(14), T::Money(false), T::Money(true), T::Run, T::Heal, T::DryOff, T::Wanted, T::CallOffPolice, T::AllowWeapons, T::GameHealth]),
     ("WEAPONS", &[T::GiveAll, T::Weapon]),
     ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2), T::Toggle(10), T::Toggle(6), T::Toggle(7), T::Toggle(9), T::Toggle(11), T::CarMine, T::UnlockCars]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
     ("WORLD", &[T::Density, T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Wind, T::Slow, T::PutOutFires]),
     ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::Toggle(15), T::Bodyguards, T::LaunchCars, T::LaunchPeople, T::ExplodeCars, T::Explosion, T::PopHeads, T::HandsUp, T::Cower, T::Clear]),
+    ("18+ ADULTS ONLY: NUDITY", &[T::Toggle(20), T::Toggle(21)]),
     ("GAME CHEATS (THE FINAL GAME'S 62)", &[T::GameCheat]),
 ];
 

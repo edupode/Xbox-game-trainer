@@ -1,15 +1,13 @@
-**Julia's Trainer Mod Loader 1.9.0**: better F8 cheats (🧪 being tested)
-New in F8, with ideas from Open Menyoo by MystifiedSky (GPL-3.0):
-- **Noclip** now flies where the camera looks: W climbs or dives with it, in a car too
-- **Never fall off bikes** (and no flying through the windscreen)
-- **Shrug off hits**: bullets, punches and blasts no longer make you flinch
-- **Ghost**: you turn see-through
-- **Wind**: from calm to a 40 m/s storm
-- **Hands up, everyone** and **everyone cowers** (Chaos)
-Older trainers update by themselves. Tell us what works!
+**Julia's Trainer Mod Loader 1.10.0**: 18+ nudity in F8 (🧪 being tested)
+⚠️ **For adult players only (18+).** A new F8 section, "18+ ADULTS ONLY":
+- **Naked**: your clothes come off
+- **Everyone naked**: the adults around you too, a few each half second
+Only characters the game names as adults are ever undressed, never children. Change clothes at a wardrobe to dress again.
+How it works comes from Open Menyoo by MystifiedSky (GPL-3.0); the addresses come from Menyoo DX12 v3.1.8 by joeplenty (MIT), each checked against this build.
+Older trainers update by themselves.
 
-**PT**: cheats do F8 melhores (em testes): o noclip voa para onde a câmara olha; novos: nunca cair da mota, não reagir a pancadas, fantasma, vento até 40 m/s, mãos no ar e toda a gente encolhida de medo. Ideias do Open Menyoo, de MystifiedSky.
-**FR**: noclip suivant la caméra ; nouveaux : ne jamais tomber de moto, fantôme, vent, mains en l'air.
-**ES**: noclip según la cámara; nuevos: no caerse de la moto, fantasma, viento, manos arriba.
-**DE**: Noclip folgt der Kamera; neu: nie vom Motorrad fallen, Geist, Wind, Hände hoch.
-**IT**: noclip segue la telecamera; nuovi: mai cadere dalla moto, fantasma, vento, mani in alto.
+**PT**: ⚠️ só para adultos (18+). Nova secção no F8: tirar a tua roupa e pôr nus os adultos à volta. Nunca crianças.
+**FR**: ⚠️ adultes seulement (18+). Nouvelle section F8 : se déshabiller et déshabiller les adultes autour. Jamais d'enfants.
+**ES**: ⚠️ solo adultos (18+). Nueva sección en F8: quitarte la ropa y desnudar a los adultos de alrededor. Nunca niños.
+**DE**: ⚠️ nur für Erwachsene (18+). Neuer F8-Bereich: sich und die Erwachsenen ringsum ausziehen. Nie Kinder.
+**IT**: ⚠️ solo adulti (18+). Nuova sezione F8: spogliarti e spogliare gli adulti intorno. Mai bambini.
