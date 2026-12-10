@@ -1,5 +1,5 @@
 # Julia's Trainer Mod Loader, by edupode.
-# Fits the prepared Hulk (hulkprep.py JSON) onto the game's mr1 body: same height, arms turned to the body's A pose,
+# Fits a prepared model (glbskin.py JSON) onto the game's mr1 body: same height, arms turned to the body's A pose,
 # then every vertex takes the 8 bone hashes and weights of the nearest game vertex. Writes JSON for the encoder.
 import sys, json, math, importlib.util
 spec = importlib.util.spec_from_file_location('dr', sys.argv[1]); dr = importlib.util.module_from_spec(spec); spec.loader.exec_module(dr)
