@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-15T21:47:44Z",
+  "updated": "2026-12-15T21:47:46Z",
   "mods": [
     {
       "id": "body-swap",
@@ -215,6 +215,33 @@
       "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-quick-shower-v1.0.1/quick-shower.dll",
       "sha256": "b12730ba454658ff6c284381fdc3dba8c9fddbcbe45548918a8fb31509cd32a0",
       "size": 253440
+    },
+    {
+      "id": "roadside-assist",
+      "name": {
+        "en": "Roadside Assist",
+        "pt": "Assistência na estrada"
+      },
+      "description": {
+        "en": "Repair and wash the nearest ambient vehicle within 15 m. Mission vehicles are excluded.",
+        "pt": "Repara e lava o veículo ambiente mais próximo num raio de 15 m. Exclui veículos de missão."
+      },
+      "keys": {
+        "en": "Press Alt+K once.",
+        "pt": "Prime Alt+K uma vez."
+      },
+      "author": "edupode",
+      "license": "GPL-3.0-or-later",
+      "source": "https://github.com/edupode/Xbox-game-trainer/tree/main/mods/roadside-assist",
+      "game_exe": [
+        "1.0.2.1"
+      ],
+      "min_launcher": "1.7.0",
+      "conflicts": [],
+      "version": "1.0.0",
+      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-roadside-assist-v1.0.0/roadside-assist.dll",
+      "sha256": "af5f2e39612e7cdd3d84fc3eddf5ce4eb5c9d6496963662b9142ac390cc73123",
+      "size": 244224
     },
     {
       "id": "superpowers",
