@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use natives as n;
-use rules::{Config, Player, alerted, car_damage, gives_up, noise_radius};
+use rules::{ALWAYS_FIGHT, Config, FIGHT_ARMED_WHEN_UNARMED, Player, alerted, car_damage, gives_up, noise_radius};
 use vi_mod_kit::vi_game::native::{Native, fcell};
 use vi_mod_kit::vi_game::{site, world};
 use vi_mod_kit::{Ctx, ModInfo, declare_mod};
@@ -20,9 +20,6 @@ const PEOPLE_RADIUS: f32 = 120.0;
 const CAR_RADIUS: f32 = 150.0;
 const MOST: usize = 48;
 const SCAN_MS: u64 = 250;
-const ALWAYS_FIGHT: u64 = 46;
-const FIGHT_ARMED_WHEN_UNARMED: u64 = 5;
-
 struct State {
     cfg: Config,
     good: HashSet<&'static str>,
