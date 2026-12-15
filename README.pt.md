@@ -67,7 +67,7 @@ cheats do F8, no mesmo hook. Cada mod mostra como se usa (as teclas) na janela M
 
 | Mod | O que faz |
 |---|---|
-| **Zumbis** | As pessoas arrastam-se, cheias de sangue, e vêm atrás de ti quando te ouvem: andar é silencioso, correr e disparar não. Carros partidos parados nas estradas, nevoeiro que não sai, as luzes ao longe apagadas. |
+| **Zumbis** | As pessoas arrastam-se e vêm atrás de ti quando te ouvem: andar é silencioso, correr e disparar não. O tráfego é reduzido e as luzes ao longe apagam-se. O clima pode ser configurado se o build o suportar. |
 | **Todas as portas abrem** | As portas trancadas abrem. `force = on` abre também as que uma missão mantém fechadas. |
 | **Banho rápido** | Os banhos demoram uma fração do tempo. |
 | **Superpoderes** | **G** voar, **X** (premido) laser dos olhos, **Z** onda de choque que atira pessoas e carros; invencível. |
@@ -75,6 +75,19 @@ cheats do F8, no mesmo hook. Cada mod mostra como se usa (as teclas) na janela M
 | **Gravidade baixa** | **L**: o mundo todo cai devagar, como na Lua. |
 | **Partir vidros dos carros** | **B** parte todos os vidros dos carros a 25 m. |
 | **Trocar de corpo** | **F6** transforma-te na pessoa mais perto de ti, **F7** volta ao teu personagem. |
+
+### Projetos externos
+
+Há outros projetos públicos para modo história, cada um com o seu próprio loader e menu. Consulta a documentação e a licença de cada projeto. Eles não podem ser instalados pelo botão **Mods** deste trainer.
+
+- [Kerosene](https://github.com/ACDevkit/Kerosene), menu independente com mods para builds compatíveis.
+- [VIper](https://github.com/viper-community/viper), loader e catálogo próprios.
+- [ScriptHook VI](https://github.com/modpapi/scripthook-vi), treinador para modo história offline com uma API separada.
+- [Persistent Bodyguard](https://github.com/affifuddin-hazam/persistent-bodyguard), guarda-costas persistentes para ViceHook; exige esse loader e a build 1.0.2.1. O autor regista um crash ao carregar um save pelo menu de pausa.
+- [Flying Cars](https://github.com/iMex6K/FlyingCarsGTAVI), carros voadores para VISE, com instalação própria.
+- [QuicksilverVI](https://github.com/ApolloVulpez/QuicksilverVI), poderes de supervelocidade para VISE. É fechado e a licença limita o uso a fins pessoais.
+
+As versões e a compatibilidade podem mudar. Confirma os requisitos nos repositórios antes de instalar.
 
 > 🧪 **Em testes.** Os mods foram feitos e verificados contra o código do jogo, ainda não jogados. Diz-nos no
 > [Discord](https://discord.gg/gtaport) o que funciona.

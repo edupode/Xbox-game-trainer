@@ -1,0 +1,37 @@
+# Varredura pública de mods e compatibilidade
+
+Data da consulta: 15 de dezembro de 2026. A pesquisa usou páginas oficiais de releases e repositórios públicos dos próprios projetos. Não baixei nem copiei executáveis, código, arquivos do jogo ou assets. A disponibilidade e compatibilidade podem mudar depois desta data.
+
+## O que já aparece no launcher oficial
+
+A página oficial indica Julia's Launcher v1.1.0 como release mais recente. O histórico dessa página registra que o trainer do edupode abre com F8 em modo história e que o mod Every Door Opens recebeu uma versão corrigida na 1.0.8, que destranca apenas portas mantidas fechadas pelo jogo. Isso confirma que essas funções já foram publicadas no launcher, mas não confirma qual versão está instalada no PC nem se funcionam nessa instalação específica. [Release oficial v1.1.0](https://github.com/felicienradio/cold-project-vi/releases/tag/v1.1.0)
+
+O repositório público do trainer ainda documenta os mods como em teste sem validação de jogo. Portanto, os relatos de crash em Superpowers e Zombies precisam de teste real em modo história antes de qualquer release que os anuncie como corrigidos. [README do trainer](../../README.pt.md)
+
+## Projetos públicos que podem servir como referência ou instalação opcional
+
+| Projeto | O que o próprio projeto declara | Compatibilidade com o trainer atual |
+|---|---|---|
+| [Kerosene](https://github.com/ACDevkit/Kerosene) | A release indicada no README é 0.12.1-alpha, para modo história offline no build Xbox 1.0.2.1. Declara suporte a VIctory, FoxHound, Darner, LARP e forks incluindo LarpCity, além de VODKA. Usa o SDK ViceHook, abre com F4 e o repositório assinala MIT. O changelog inclui recursos de roupa e camadas corporais para Jason e Lucia. | É um menu completo independente. O README do nosso projeto define uma DLL Rust com `vi_mod_kit` e página F8. As fontes não documentam um adaptador entre as duas APIs, então não se deve tratar Kerosene como um mod diretamente carregável no catálogo atual. Pode ser listado como ferramenta externa opcional ou estudado para uma implementação própria com os créditos e avisos de licença preservados. |
+| [VIper](https://github.com/viper-community/viper) | O README declara mais de 60 mods, marketplace e loader para o build 1.0.2.1, incluindo VIctory, LARP/LarpCity, FoxHound, VODKA e outros runtimes. Instala um loader ASI próprio e abre o menu em F4 ou M. O repositório declara GPL-3.0. | É outro ecossistema de plugins e instalação. A compatibilidade geral com runtimes não demonstra compatibilidade com Julia's Launcher ou com o catálogo assinado do trainer. Uma referência para um link de marketplace é mais segura que empacotar arquivos ou tentar carregar a API de terceiros como se fosse `vi_mod_kit`. |
+| [ScriptHook VI](https://github.com/modpapi/scripthook-vi) | O projeto declara foco em modo história offline e licença GPL-3.0-or-later. A documentação do trainer descreve 181 opções e informa que a execução do menu foi testada, embora a maioria das funções tenha sido analisada e não testada individualmente no jogo. [Documento do trainer](https://github.com/modpapi/scripthook-vi/blob/main/docs/TRAINER.md) | Usa uma API e um carregador próprios. A quantidade de opções não é evidência de que todas sejam estáveis ou que possam ser importadas diretamente para a página F8 atual. |
+| [Persistent Bodyguard](https://github.com/affifuddin-hazam/persistent-bodyguard) | O autor publica o código sob GPL-3.0. Exige ViceHook e build 1.0.2.1, e descreve guarda-costas recrutáveis e postos persistentes. O README aponta um crash observado ao carregar um save através do menu de pausa. | Usa ViceHook/ASI. Um porte poderia ser estudado sob GPL, com os créditos e avisos preservados, mas requer integração própria com `vi_mod_kit` e validação em jogo. |
+| [Flying Cars](https://github.com/iMex6K/FlyingCarsGTAVI) | O repositório publica uma implementação sob MIT para VISE e build 1.0.2.1. O pacote alternativo afirma que o jogo ainda não foi testado através daquele instalador. | Usa VISE e inclui script Luau e plugin próprios. Não pode ser instalado pelo catálogo atual sem um adaptador. |
+| [QuicksilverVI](https://github.com/ApolloVulpez/QuicksilverVI) | Plugin fechado para VISE e build 1.0.2.1, com licença de uso pessoal. | A licença não permite copiar, modificar ou redistribuir o plugin. Deve permanecer como link externo. |
+
+A pesquisa por “Star Trek” encontrou [Star Trek: USS Enterprise D](https://www.gta5-mods.com/fr/vehicles/star-trek-uss-enterprise-ncc-1701-d-add-on), um veículo DLC para GTA V, com modelo creditado a morenostefanuto e conversão por PANICO TOTAL. A página pede ScriptHookV/ASI Loader, OpenIV e Gameconfig, e não declara uma licença de redistribuição do modelo. O trainer deste projeto carrega DLLs de código para GTA VI 1.0.2.1; não instala pacotes DLC nem converte assets de GTA V. Portanto, não é uma adaptação direta e não deve ser redistribuído pelo catálogo sem autorização dos titulares do modelo e uma camada de streaming de assets compatível. [Página do mod](https://www.gta5-mods.com/fr/vehicles/star-trek-uss-enterprise-ncc-1701-d-add-on) · [Guia deste catálogo](../MODDING.md)
+
+O nosso catálogo já valida assinatura, hash e tamanho dos arquivos. A documentação atual aceita releases deste repositório como origem dos binários e lista mods próprios como escopo inicial. Para incluir projetos externos, seria preciso ampliar o formato e a verificação de proveniência, manter licença, autor, release e hash por item, e testar a compatibilidade em uma build conhecida. [Guia de mods](../MODDING.md) · [Especificação do catálogo](../superpowers/specs/2026-12-09-mod-catalog-design.md)
+
+## Editor de saves e progresso de missões
+
+[Save Garage](https://github.com/NotHGM/save-garage) documenta vários campos de progresso, mas descreve o fluxo da história como somente leitura. [Cuebert/gta6-save-editor](https://github.com/Cuebert/gta6-save-editor) documenta que o save doador transfere o progresso completo e informa que os seletores independentes de missão e checkpoint ainda não têm mapeamento verificado. Esses projetos não oferecem uma base pública confirmada para completar missões individuais com segurança.
+
+O editor deste repositório já tem dados separados de progresso e progresso do mundo. Uma interface para escolher missões deve esperar por um mapeamento validado dos flags e dos efeitos colaterais, e deve criar backup e prévia antes de escrever. A pesquisa não encontrou uma fonte pública primária que confirme um mapeamento de missão individual válido para a versão do save usada aqui. [Código do editor](../../launcher/SaveProgress.cs) · [Dados de progresso](../../launcher/SaveProgressData.cs)
+
+## Conclusões práticas
+
+- Primeiro confira a versão instalada do launcher e teste o F8 e a porta corrigida em modo história. Ambos já constam no histórico oficial.
+- Corrija os crashes de Superpowers e Zombies no código deste repositório, com testes unitários e validação em jogo, antes de publicar uma versão estável.
+- Trate Kerosene, VIper e ScriptHook VI como ecossistemas externos. Não os misture automaticamente ao catálogo F8 sem compatibilidade explícita, revisão de licença e verificação do binário.
+- Para missões, mantenha a seleção desativada enquanto cada flag e seus efeitos no save não estiverem confirmados. Um valor binário alterado sem seu estado relacionado pode deixar o save inconsistente.

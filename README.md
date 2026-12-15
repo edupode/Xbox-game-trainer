@@ -67,7 +67,7 @@ the same hook. Each mod shows how to use it (its keys) in the Mods window.
 
 | Mod | What it does |
 |---|---|
-| **Zombies** | The people shamble, bloodied, and come for you when they hear you: walking is quiet, running and shooting are not. Broken cars stand on the roads, the fog stays, the far lights go out. |
+| **Zombies** | People shamble and come for you when they hear you: walking is quiet, running and shooting are not. Traffic is thinned and distant lights go dark. Weather can be configured when the build supports it. |
 | **Every door opens** | Locked doors open. `force = on` also opens the ones a mission keeps shut. |
 | **Quick shower** | Showers take a fraction of the time. |
 | **Superpowers** | **G** fly, **X** (held) eye laser, **Z** shockwave that throws people and cars; invincible. |
@@ -75,6 +75,19 @@ the same hook. Each mod shows how to use it (its keys) in the Mods window.
 | **Low gravity** | **L**: the whole world falls slowly, like on the Moon. |
 | **Shatter car glass** | **B** breaks every window of every car within 25 m. |
 | **Body swap** | **F6** turns you into the person nearest to you, **F7** back to your character. |
+
+### External projects
+
+Other public story-mode projects have their own loaders and menus. Check each project's documentation and license. These cannot be installed through this trainer's **Mods** button.
+
+- [Kerosene](https://github.com/ACDevkit/Kerosene), a separate menu with mods for compatible builds.
+- [VIper](https://github.com/viper-community/viper), with its own loader and catalog.
+- [ScriptHook VI](https://github.com/modpapi/scripthook-vi), an offline story-mode trainer with a separate API.
+- [Persistent Bodyguard](https://github.com/affifuddin-hazam/persistent-bodyguard), persistent bodyguards for ViceHook. It needs that loader and game build 1.0.2.1. The author reports one crash while loading a save from the pause menu.
+- [Flying Cars](https://github.com/iMex6K/FlyingCarsGTAVI), flying cars for VISE, with its own installation.
+- [QuicksilverVI](https://github.com/ApolloVulpez/QuicksilverVI), super-speed powers for VISE. It is closed source and licensed for personal use.
+
+Versions and compatibility can change. Check each repository's requirements before installing.
 
 > 🧪 **Being tested.** The mods were built and checked against the game's code, not yet played. Tell us on
 > [Discord](https://discord.gg/gtaport) what works.
