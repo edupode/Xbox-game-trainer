@@ -18,6 +18,10 @@
 
 ---
 
+## [1.11.0 preview and controls](docs/preview-1.11.0.md)
+
+Story mode only. The new mods and crash mitigations are awaiting in-game verification.
+
 ## Install in one click
 
 1. Download **`XboxGameTrainer.exe`** from the [releases](https://github.com/edupode/Xbox-game-trainer/releases) and run it.

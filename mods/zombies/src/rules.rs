@@ -45,7 +45,7 @@ impl Config {
             shamble: ini.get_f32("shamble", 0.7).clamp(0.3, 1.0),
             hearing: ini.get_f32("hearing", 1.0).clamp(0.1, 5.0),
             sight: ini.get_f32("sight", 6.0).clamp(0.0, 50.0),
-            broken_cars: ini.get_bool("broken_cars", true),
+            broken_cars: ini.get_bool("broken_cars", false),
             broken_share: ini.get_f32("broken_share", 0.8).clamp(0.0, 1.0),
             traffic: ini.get_f32("traffic", 0.25).clamp(0.0, 1.0),
             blood: ini

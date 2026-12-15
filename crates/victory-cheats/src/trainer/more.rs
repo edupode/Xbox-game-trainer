@@ -17,6 +17,8 @@ use super::{Site, base, cheats, entity_id, lock, note, rd_f32, rd_u32, rd_u64, w
 mod adults;
 #[path = "naked.rs"]
 mod naked;
+#[path = "flight.rs"]
+mod flight;
 
 // --- The game's functions (VIper's map; the bytes each starts with in 1.0.2.1) -------------------------
 
@@ -171,7 +173,9 @@ const SET_PED_WETNESS_AMOUNT: Native = native("_SET_PED_WETNESS_AMOUNT", 0x04BD_
 /// (script name's joaat) -> whether the game has such a script.
 const DOES_SCRIPT_WITH_NAME_HASH_EXIST: Native = native("DOES_SCRIPT_WITH_NAME_HASH_EXIST", 0x0446_8C70, 0x609D_7D7B_5CB1_768B);
 const DENSITY: [Native; 5] = [AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY];
-const NATIVES: [Native; 52] = [
+const GET_ENTITY_SPEED: Native = native("GET_ENTITY_SPEED", 0x03C0_A900, 0x5ACC_207E_0494_5AEF);
+const NATIVES: [Native; 53] = [
+    GET_ENTITY_SPEED,
     SET_ENTITY_INVINCIBLE, SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED, SET_VEHICLE_STRONG, SET_VEHICLE_WHEELS_CAN_BREAK, SET_VEHICLE_DIRT_LEVEL,
     SET_VEHICLE_MUD_LEVEL, SET_VEHICLE_IS_STOLEN, SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER, SET_VEHICLE_INFLUENCES_WANTED_LEVEL, SET_VEHICLE_DOORS_LOCKED,
     SET_PED_DRUNKNESS, SET_PED_GRAVITY, SET_EVERYONE_IGNORE_PLAYER, SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER, SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME,
@@ -381,6 +385,7 @@ pub enum Ask {
     GoPlace(usize),
     Flip,
     Boost,
+    Brake,
     /// The clock to this hour.
     Hour(u32),
     /// This weather, held (`None`: the weather changes by itself again).
@@ -450,7 +455,7 @@ impl Ask {
             Ask::ToWaypoint | Ask::GoTo(..) => &[WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51, VEHICLE_PLACE_ON_GROUND],
             Ask::Ahead | Ask::GoPlace(_) | Ask::SavePlace => &[SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::Flip => &[CVEHICLE_SET_HEADING, VEHICLE_PLACE_ON_GROUND, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
-            Ask::Boost => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::Boost | Ask::Brake => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::Hour(_) => &[CLOCK_SET_TIME],
             Ask::Weather(_) => &[WEATHER_INDEX, WEATHER_TYPES_READ, WEATHER_RESET_FORCED, WEATHER_SET_NOW_PERSIST, WEATHER_CLEAR_PERSIST],
             Ask::ArmEveryone => &[GIVE_WEAPON_COLLECTION_TO_PED.site, super::ENTITY_TO_SCRIPT_HANDLE],
@@ -511,10 +516,11 @@ pub enum Toggle {
     NakedMe,
     NakedWorld,
     NeutralPedsFlee,
+    FlyingCar,
 }
 
 impl Toggle {
-    pub const ALL: [Toggle; 23] = [
+    pub const ALL: [Toggle; 24] = [
         Toggle::Noclip,
         Toggle::FreezeClock,
         Toggle::CarNoDamage,
@@ -538,6 +544,7 @@ impl Toggle {
         Toggle::NakedMe,
         Toggle::NakedWorld,
         Toggle::NeutralPedsFlee,
+        Toggle::FlyingCar,
     ];
 
     pub fn label(self) -> &'static str {
@@ -565,6 +572,7 @@ impl Toggle {
             Toggle::NakedMe => "18+ NAKED (ADULTS ONLY)",
             Toggle::NakedWorld => "18+ EVERYONE NAKED (ADULTS ONLY)",
             Toggle::NeutralPedsFlee => "NEUTRAL PEDS FLEE",
+            Toggle::FlyingCar => "FLYING CARS (HOLD SPACE AT 58 KM/H)",
         }
     }
 
@@ -594,12 +602,13 @@ impl Toggle {
             Toggle::Ghost => &[SET_ENTITY_ALPHA.site, RESET_ENTITY_ALPHA.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::Unflinching => &[SET_PED_CONFIG_FLAG.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::NakedMe | Toggle::NakedWorld => naked::NEEDS,
+            Toggle::FlyingCar => &[super::ENTITY_TO_SCRIPT_HANDLE, GET_GAMEPLAY_CAM_ROT.site, GET_ENTITY_SPEED.site, SET_ENTITY_VELOCITY.site, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Toggle::NeutralPedsFlee => &[SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME.site, super::ENTITY_TO_SCRIPT_HANDLE],
         }
     }
 }
 
-static TOGGLES: [AtomicBool; 23] = [const { AtomicBool::new(false) }; 23];
+static TOGGLES: [AtomicBool; Toggle::ALL.len()] = [const { AtomicBool::new(false) }; Toggle::ALL.len()];
 /// The ped config flags Open Menyoo sets to keep the player on a bike or in a car through a crash, each with the
 /// value it takes when on (the opposite when off): 3, 90, 125, 1107 on; 21 and 37 off.
 const BIKE_GRIP_FLAGS: &[(u64, bool)] = &[(3, true), (21, false), (37, false), (90, true), (125, true), (1107, true)];
@@ -970,11 +979,11 @@ fn position(ent: usize) -> Option<[f32; 3]> {
     let b = rd_bytes(ent + POSITION, 16)?;
     let f = |i: usize| f32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
     let cell = |i: usize| f32::from(i16::from_le_bytes([b[i], b[i + 1]]));
-    Some([f(0) + 32.0 * cell(12), f(4) + 32.0 * cell(14), f(8)])
+    Some([f(0) + 32.0 * cell(12), f(4) + 32.0 * cell(14), f(8)]).filter(|v| v.iter().all(|x| x.is_finite()))
 }
 
 fn forward(ent: usize) -> Option<[f32; 3]> {
-    Some([rd_f32(ent + FORWARD)?, rd_f32(ent + FORWARD + 4)?, rd_f32(ent + FORWARD + 8)?])
+    Some([rd_f32(ent + FORWARD)?, rd_f32(ent + FORWARD + 4)?, rd_f32(ent + FORWARD + 8)?]).filter(|v| v.iter().all(|x| x.is_finite()))
 }
 
 fn heading(ent: usize) -> f32 {
@@ -1772,7 +1781,7 @@ fn our_window() -> bool {
 struct State {
     /// A teleport waiting for the ground: what moves (the player or the vehicle), whether a vehicle,
     /// where, the height it waits at, since when.
-    teleport: Option<(usize, bool, f32, f32, f32, u64)>,
+    teleport: Option<(usize, u32, bool, f32, f32, f32, u64)>,
     /// A vehicle asked of the game's cheat, to seat the player in: model, since when.
     seat: Option<(u64, u64)>,
     /// A vehicle model being streamed in before the cheat spawns it: model, its id, since when.
@@ -1782,8 +1791,9 @@ struct State {
     /// GIVE ALL WEAPONS: the weapons still to give, and (given, when the last was).
     giving: Vec<u32>,
     given: (usize, u64),
-    /// Noclip's position and its last step.
-    noclip: Option<([f32; 3], u64)>,
+    /// Only resume a flight for the very same entity and pool generation.
+    noclip: Option<Anchor>,
+    glide_tick: u64,
     weather: Option<u32>,
     clock_applied: bool,
     slow_applied: bool,
@@ -1804,6 +1814,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     giving: Vec::new(),
     given: (0, 0),
     noclip: None,
+    glide_tick: 0,
     weather: None,
     clock_applied: false,
     slow_applied: false,
@@ -1906,7 +1917,7 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             let high = terrain_height(x, y).map_or(600.0, |h| h + 10.0);
             set_position(ent, [x, y, high]);
             s.noclip = None;
-            s.teleport = Some((ent, in_vehicle, x, y, high, now));
+            s.teleport = Some((ent, entity_id(ent), in_vehicle, x, y, high, now));
             note("to the waypoint: waiting for the ground to load".to_owned());
         }
         Ask::Ahead => {
@@ -1914,8 +1925,8 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             let (Some(p), Some(f)) = (position(ent), forward(ent)) else { return };
             let to = [p[0] + f[0] * 10.0, p[1] + f[1] * 10.0, p[2] + 0.5];
             set_position(ent, to);
-            if let Some((at, _)) = &mut s.noclip {
-                *at = to;
+            if let Some(anchor) = &mut s.noclip {
+                anchor.at = to;
             }
             note("10 m ahead".to_owned());
         }
@@ -1934,8 +1945,8 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             if in_vehicle {
                 game!(VEHICLE_PLACE_ON_GROUND, fn(usize))(ent);
             }
-            if let Some((at, _)) = &mut s.noclip {
-                *at = p;
+            if let Some(anchor) = &mut s.noclip {
+                anchor.at = p;
             }
             note(format!("at {name}"));
         }
@@ -1955,16 +1966,17 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             game!(VEHICLE_PLACE_ON_GROUND, fn(usize))(veh);
             note("back on its wheels".to_owned());
         }
-        Ask::Boost => {
+        Ask::Boost | Ask::Brake => {
             let Some(veh) = ped_vehicle(ped) else {
                 note("get in a vehicle first".to_owned());
                 return;
             };
             let phys = game!(PHYSICS_COMPONENT, fn(u32) -> usize)(entity_id(veh));
             let Some(f) = forward(veh).filter(|_| phys != 0) else { return };
-            let v = F4([f[0] * BOOST_SPEED, f[1] * BOOST_SPEED, f[2] * BOOST_SPEED, 0.0]);
+            let speed = if a == Ask::Brake { 0.0 } else { BOOST_SPEED };
+            let v = F4([f[0] * speed, f[1] * speed, f[2] * speed, 0.0]);
             game!(PHYSICS_SET_VELOCITY, fn(usize, *const F4))(phys, &v);
-            note(format!("boost: {:.0} km/h", BOOST_SPEED * 3.6));
+            note(format!("vehicle speed: {:.0} km/h", speed * 3.6));
         }
         Ask::Hour(h) => {
             game!(CLOCK_SET_TIME, fn(i32, i32, i32))((h % 24) as i32, 0, 0);
@@ -2203,8 +2215,11 @@ pub(super) fn service(ped: usize, now: u64) {
         HOUR.store(h, Ordering::Relaxed);
     }
     // A teleport: held up there until the ground has loaded, then put on it.
-    if let Some((ent, in_vehicle, x, y, high, since)) = s.teleport {
-        if let Some(z) = ground_z([x, y, high + 50.0]) {
+    if let Some((ent, id, in_vehicle, x, y, high, since)) = s.teleport {
+        if ped_vehicle(ped).unwrap_or(ped) != ent || entity_id(ent) != id {
+            s.teleport = None;
+            note("teleport stopped: vehicle or player changed".to_owned());
+        } else if let Some(z) = ground_z([x, y, high + 50.0]) {
             set_position(ent, [x, y, z + 1.0]);
             if in_vehicle {
                 game!(VEHICLE_PLACE_ON_GROUND, fn(usize))(ent);
@@ -2302,7 +2317,11 @@ pub(super) fn service(ped: usize, now: u64) {
     }
     frame_switches(ped);
     noclip(&mut s, ped, now);
-    super_jump(ped);
+    if s.noclip.is_none() && s.teleport.is_none() {
+        glide(ped, now.saturating_sub(s.glide_tick));
+        super_jump(ped);
+    }
+    s.glide_tick = now;
     if now.saturating_sub(s.checked) < 500 {
         return;
     }
@@ -2459,12 +2478,58 @@ fn frame_switches(ped: usize) {
     }
 }
 
+fn glide(ped: usize, elapsed: u64) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_SPACE;
+    if !is_on(Toggle::FlyingCar) || !available(Toggle::FlyingCar)
+        || crate::cheats::CHEATS_OPEN.load(Ordering::Relaxed) || !our_window() || !key_down(i32::from(VK_SPACE)) {
+        return;
+    }
+    let Some(h) = ped_vehicle(ped).and_then(handle) else { return };
+    let Some(dir) = camera_dir() else { return };
+    let speed = f32::from_bits(call_ret(GET_ENTITY_SPEED, &mut [h[0], h[1]], 1)[0] as u32);
+    if let Some(v) = flight::glide(speed, dir, key_down(0x57), key_down(0x53), elapsed) {
+        let v = vcells(v);
+        call(SET_ENTITY_VELOCITY, &mut [h[0], h[1], v[0], v[1]]);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Anchor {
+    at: [f32; 3],
+    last: u64,
+    target: (usize, u32),
+}
+
+impl Anchor {
+    fn current(&self, target: (usize, u32), now: u64) -> bool {
+        self.target == target && now.saturating_sub(self.last) < 1000
+    }
+}
+
+#[test]
+fn noclip_never_carries_over_a_stale_position() {
+    let a = Anchor { at: [0.0; 3], last: 100, target: (1, 7) };
+    assert!(a.current((1, 7), 120));
+    assert!(!a.current((2, 7), 120));
+    assert!(!a.current((1, 8), 120));
+    assert!(!a.current((1, 7), 2100));
+}
+
 /// Noclip: the player (or the vehicle) held in the air and moved by the keys, through walls.
 fn noclip(s: &mut State, ped: usize, now: u64) {
-    let on = is_on(Toggle::Noclip) && available(Toggle::Noclip);
+    let on = is_on(Toggle::Noclip);
+    if !on && s.noclip.is_none() {
+        return;
+    }
+    if !available(Toggle::Noclip) {
+        s.noclip = None;
+        return;
+    }
     let ent = ped_vehicle(ped).unwrap_or(ped);
+    let target = (ent, entity_id(ent));
+    s.noclip = s.noclip.filter(|a| a.current(target, now));
     if !on {
-        if let Some((at, _)) = s.noclip.take() {
+        if let Some(Anchor { at, .. }) = s.noclip.take() {
             // Down onto the ground below, not a fall from the height it was flying at.
             if let Some(z) = ground_z([at[0], at[1], at[2] + 2.0]) {
                 set_position(ent, [at[0], at[1], z + 1.0]);
@@ -2476,15 +2541,15 @@ fn noclip(s: &mut State, ped: usize, now: u64) {
     if s.teleport.is_some() {
         return;
     }
-    let Some((mut at, last)) = s.noclip.or_else(|| position(ent).map(|p| (p, now))) else { return };
+    let Some(Anchor { mut at, last, .. }) = s.noclip.or_else(|| position(ent).map(|at| Anchor { at, last: now, target })) else { return };
     let dt = (now.saturating_sub(last).min(100) as f32) / 1000.0;
     let menu = crate::cheats::CHEATS_OPEN.load(Ordering::Relaxed);
     if !menu && our_window() {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_MENU, VK_SHIFT, VK_SPACE};
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_MENU, VK_SHIFT, VK_SPACE};
         let speed = noclip_speed(key_down(i32::from(VK_SHIFT)), key_down(i32::from(VK_MENU))) * dt;
         let facing = forward(ent).unwrap_or([0.0, 1.0, 0.0]);
         let (w, a, sd, d) = (key_down(0x57), key_down(0x41), key_down(0x53), key_down(0x44));
-        let dz = f32::from(u8::from(key_down(i32::from(VK_SPACE)))) - f32::from(u8::from(key_down(i32::from(VK_LCONTROL))));
+        let dz = f32::from(u8::from(key_down(i32::from(VK_SPACE)))) - f32::from(u8::from(key_down(i32::from(VK_CONTROL))));
         // Where the camera looks when available. The same key mapping applies in the facing-direction fallback.
         let v = noclip_step(camera_dir(), facing, w, a, sd, d, dz > 0.0, dz < 0.0);
         at = [at[0] + v[0] * speed, at[1] + v[1] * speed, at[2] + v[2] * speed];
@@ -2493,7 +2558,7 @@ fn noclip(s: &mut State, ped: usize, now: u64) {
         note("noclip on: WASD level, SPACE/CTRL vertical; SHIFT fast, ALT precision".to_owned());
     }
     set_position(ent, at);
-    s.noclip = Some((at, now));
+    s.noclip = Some(Anchor { at, last: now, target });
 }
 
 #[cfg(test)]

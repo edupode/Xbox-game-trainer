@@ -18,6 +18,10 @@
 
 ---
 
+## [Prévia 1.11.0 e controlos](docs/preview-1.11.0.md)
+
+Só para o modo história. Os mods novos e as alterações para evitar crashes ainda precisam de testes no jogo. No F8, usa Home e End para mudar de secção. No editor, abre Progresso para pesquisar missões ou escolher desafios e cheats individuais.
+
 ## Instalar com um clique
 
 1. Descarrega o **`XboxGameTrainer.exe`** das [versões](https://github.com/edupode/Xbox-game-trainer/releases) e abre-o.

@@ -13,7 +13,9 @@ fn combat_attributes_match_gta_vi_not_gta_v() {
 fn the_defaults_are_the_readmes() {
     let c = Config::from_ini(&Ini::parse(""));
     assert_eq!(c.weather, None, "no weather is forced until a supported name is configured");
-    assert!(c.blackout && c.broken_cars);
+    assert!(c.blackout && !c.broken_cars);
+    assert!(Config::from_ini(&Ini::parse("broken_cars=on")).broken_cars);
+    assert!(!zombies::natives::ALL.iter().any(|n| n.name == "SET_VEHICLE_UNDRIVEABLE"));
     assert_eq!(c.shamble, 0.7);
     assert_eq!(c.sight, 6.0);
     assert_eq!(c.traffic, 0.25);
