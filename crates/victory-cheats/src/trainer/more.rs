@@ -352,7 +352,7 @@ const WEATHER_NAMES: [(u32, &str); 15] = [
 
 /// Rounds a weapon given has, and how far noclip goes a second (walking, with Shift).
 const AMMO: i32 = 9999;
-const NOCLIP_SPEED: [f32; 2] = [12.0, 60.0];
+const NOCLIP_SPEED: [f32; 2] = [8.0, 32.0];
 pub const SLOW_SCALES: [f32; 4] = [1.0, 0.5, 0.3, 0.15];
 const CLEAR_RADIUS: f32 = 80.0;
 const BOOST_SPEED: f32 = 45.0;
@@ -535,7 +535,7 @@ impl Toggle {
 
     pub fn label(self) -> &'static str {
         match self {
-            Toggle::Noclip => "NOCLIP (FLY: WASD SPACE CTRL)",
+            Toggle::Noclip => "NOCLIP (WASD, SPACE/CTRL, SHIFT 4X)",
             Toggle::FreezeClock => "FREEZE TIME",
             Toggle::CarNoDamage => "VEHICLE TAKES NO DAMAGE",
             Toggle::NoRagdoll => "NEVER FALL OVER",
@@ -644,13 +644,35 @@ fn cam_dir(rot: [f32; 3]) -> [f32; 3] {
 }
 
 /// Noclip's direction for the keys held (W, A, S, D) with the camera looking along `dir`: W and S along the line
-/// of sight (up and down with it), A and D level to its sides. Not normalised when two are held.
+/// of sight (up and down with it), A and D level to its sides. Diagonals keep the same speed as straight movement.
 fn fly_step(dir: [f32; 3], w: bool, a: bool, s: bool, d: bool) -> [f32; 3] {
     let along = f32::from(u8::from(w)) - f32::from(u8::from(s));
     let side = f32::from(u8::from(d)) - f32::from(u8::from(a));
     let len = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt();
     let right = if len > 1e-4 { [dir[1] / len, -dir[0] / len] } else { [1.0, 0.0] };
-    [dir[0] * along + right[0] * side, dir[1] * along + right[1] * side, dir[2] * along]
+    unit_vector([dir[0] * along + right[0] * side, dir[1] * along + right[1] * side, dir[2] * along])
+}
+
+/// The player or vehicle's move direction, using the camera when it is available and the entity's facing otherwise.
+fn noclip_step(
+    camera: Option<[f32; 3]>,
+    facing: [f32; 3],
+    w: bool,
+    a: bool,
+    s: bool,
+    d: bool,
+    up: bool,
+    down: bool,
+) -> [f32; 3] {
+    let dir = camera.unwrap_or([facing[0], facing[1], 0.0]);
+    let mut step = fly_step(dir, w, a, s, d);
+    step[2] += f32::from(u8::from(up)) - f32::from(u8::from(down));
+    unit_vector(step)
+}
+
+fn unit_vector(v: [f32; 3]) -> [f32; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if len > 1.0 { [v[0] / len, v[1] / len, v[2] / len] } else { v }
 }
 
 /// Where the gameplay camera looks, when the native matches this build.
@@ -2430,35 +2452,15 @@ fn noclip(s: &mut State, ped: usize, now: u64) {
     if !menu && our_window() {
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_SHIFT, VK_SPACE};
         let speed = NOCLIP_SPEED[usize::from(key_down(i32::from(VK_SHIFT)))] * dt;
-        let f = forward(ent).unwrap_or([0.0, 1.0, 0.0]);
-        let len = (f[0] * f[0] + f[1] * f[1]).sqrt().max(1e-3);
-        let (fx, fy) = (f[0] / len, f[1] / len);
+        let facing = forward(ent).unwrap_or([0.0, 1.0, 0.0]);
         let (w, a, sd, d) = (key_down(0x57), key_down(0x41), key_down(0x53), key_down(0x44));
-        let in_vehicle = ent != ped;
-        let (mut dx, mut dy) = (0.0, 0.0);
         let dz = f32::from(u8::from(key_down(i32::from(VK_SPACE)))) - f32::from(u8::from(key_down(i32::from(VK_LCONTROL))));
-        // Where the camera looks (Open Menyoo's camera-locked flight): W climbs or dives with it.
-        let cam = camera_dir();
-        if let Some(dir) = cam {
-            let v = fly_step(dir, w, a, sd, d);
-            at = [at[0] + v[0] * speed, at[1] + v[1] * speed, at[2] + (v[2] + dz) * speed];
-        } else if in_vehicle {
-            // The vehicle does not turn by itself: W/S along it, A/D to its sides.
-            let along = f32::from(u8::from(w)) - f32::from(u8::from(sd));
-            let side = f32::from(u8::from(d)) - f32::from(u8::from(a));
-            dx = fx * along + fy * side;
-            dy = fy * along - fx * side;
-        } else if w || a || sd || d {
-            // On foot the game turns the player to the keys (by the camera): along where the player faces.
-            dx = fx;
-            dy = fy;
-        }
-        if cam.is_none() {
-            at = [at[0] + dx * speed, at[1] + dy * speed, at[2] + dz * speed];
-        }
+        // Where the camera looks when available. The same key mapping applies in the facing-direction fallback.
+        let v = noclip_step(camera_dir(), facing, w, a, sd, d, dz > 0.0, dz < 0.0);
+        at = [at[0] + v[0] * speed, at[1] + v[1] * speed, at[2] + v[2] * speed];
     }
     if s.noclip.is_none() {
-        note("noclip on: WASD moves, SPACE up, CTRL down, SHIFT faster".to_owned());
+        note("noclip on: WASD, SPACE/CTRL; hold SHIFT for 4x speed".to_owned());
     }
     set_position(ent, at);
     s.noclip = Some((at, now));
@@ -2481,6 +2483,24 @@ mod tests {
         // D goes to the camera's right, level, whatever the pitch; nothing held, nothing moves.
         assert!(close(fly_step(cam_dir([45.0, 0.0, 0.0]), false, false, false, true), [1.0, 0.0, 0.0]));
         assert!(close(fly_step(cam_dir([0.0, 0.0, 0.0]), false, false, false, false), [0.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn noclip_fallback_uses_each_direction_and_keeps_diagonal_speed_steady() {
+        let facing_north = [0.0, 1.0, 0.0];
+        assert!(close(noclip_step(None, facing_north, true, false, false, false, false, false), [0.0, 1.0, 0.0]));
+        assert!(close(noclip_step(None, facing_north, false, true, false, false, false, false), [-1.0, 0.0, 0.0]));
+        assert!(close(noclip_step(None, facing_north, false, false, true, false, false, false), [0.0, -1.0, 0.0]));
+        assert!(close(noclip_step(None, facing_north, false, false, false, true, false, false), [1.0, 0.0, 0.0]));
+        let diagonal = std::f32::consts::FRAC_1_SQRT_2;
+        assert!(close(noclip_step(None, facing_north, true, false, false, true, false, false), [diagonal, diagonal, 0.0]));
+    }
+
+    #[test]
+    fn noclip_vertical_controls_combine_with_camera_movement_at_the_same_speed() {
+        let diagonal = std::f32::consts::FRAC_1_SQRT_2;
+        assert!(close(noclip_step(Some(cam_dir([0.0, 0.0, 0.0])), [1.0, 0.0, 0.0], false, false, false, false, true, false), [0.0, 0.0, 1.0]));
+        assert!(close(noclip_step(Some(cam_dir([0.0, 0.0, 0.0])), [1.0, 0.0, 0.0], true, false, false, false, true, false), [0.0, diagonal, diagonal]));
     }
 
     #[test]
