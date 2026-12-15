@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-15T21:47:50Z",
+  "updated": "2026-12-15T21:47:52Z",
   "mods": [
     {
       "id": "body-swap",
@@ -215,6 +215,33 @@
       "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-quick-shower-v1.0.1/quick-shower.dll",
       "sha256": "b12730ba454658ff6c284381fdc3dba8c9fddbcbe45548918a8fb31509cd32a0",
       "size": 253440
+    },
+    {
+      "id": "quiet-streets",
+      "name": {
+        "en": "Quiet Streets",
+        "pt": "Ruas tranquilas"
+      },
+      "description": {
+        "en": "Adjust new traffic and pedestrians separately without removing existing entities. Leave F8 density at 100% and disable other traffic mods.",
+        "pt": "Controla novos carros e peões sem remover os existentes. Usa densidade a 100% no F8 e desliga outros mods de trânsito."
+      },
+      "keys": {
+        "en": "Alt+J cycles light traffic, empty roads, no pedestrians, both off, normal.",
+        "pt": "Alt+J alterna pouco trânsito, sem carros, sem peões, sem ambos e normal."
+      },
+      "author": "edupode",
+      "license": "GPL-3.0-or-later",
+      "source": "https://github.com/edupode/Xbox-game-trainer/tree/main/mods/quiet-streets",
+      "game_exe": [
+        "1.0.2.1"
+      ],
+      "min_launcher": "1.7.0",
+      "conflicts": [],
+      "version": "1.0.0",
+      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-quiet-streets-v1.0.0/quiet-streets.dll",
+      "sha256": "865a503ec4db085e830f6793c0dac231994aecd04f87ffa8bb8c70494a807608",
+      "size": 241152
     },
     {
       "id": "roadside-assist",
