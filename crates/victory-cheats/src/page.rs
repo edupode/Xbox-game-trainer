@@ -25,6 +25,8 @@ use crate::trainer::more::{self, Ask, Toggle};
 
 /// The places listed one by one once a search has this many or fewer.
 const LISTED: usize = 8;
+/// Fixed label column. The remaining page width is for status and values.
+const LABEL_COLUMNS: usize = 38;
 
 /// Keys pressed, gathered every 10 ms (as the F1 menu's): F8, the arrows, Enter, Esc, Backspace,
 /// Delete, Page Up/Down, the digits of the top row, the letters, '.' and '-'. (The keypad's digits mark problems.)
@@ -906,7 +908,9 @@ impl Page {
         let picked = row == self.at;
         let mut line = Line::new(if picked { Tone::Bar } else { Tone::Back });
         line.push(if picked { "> " } else { "  " }, Tone::Cursor);
-        line.push(&format!("{text:<30}"), if picked { Tone::Picked } else { Tone::Label });
+        let label_columns = LABEL_COLUMNS.min(crate::ui::COLUMNS.saturating_sub(2 + value.chars().count()));
+        let label: String = text.chars().take(label_columns).collect();
+        line.push(&format!("{label:<label_columns$}"), if picked { Tone::Picked } else { Tone::Label });
         line.push(value, Tone::Value);
         line
     }
@@ -1038,5 +1042,51 @@ mod tests {
             }
         }
         assert_eq!(GAME_CHEATS.iter().filter(|x| matches!(x.1, Gc::No(_))).count(), 25, "25 still to do, as docs/GAME-CHEATS.md counts");
+    }
+
+    #[test]
+    fn menu_values_share_a_column_even_when_labels_differ_in_length() {
+        let page = Page {
+            at: Row::Trainer(T::Switch(0)),
+            typed: String::new(),
+            kind: Kind::Whole,
+            note: String::new(),
+            seen: (false, 0, 0),
+            car: 0,
+            vehicle: 0,
+            weapon: 0,
+            place: 0,
+            weather: 0,
+            game: 0,
+        };
+        let short = page.line(Row::Trainer(T::Switch(0)), "INVINCIBLE", "< ON >");
+        let long = page.line(Row::Trainer(T::Switch(1)), "NEVER FALL OFF BIKES (NO WINDSCREEN)", "< ON >");
+        let column = |line: &Line| line.text.find("< ON >").expect("value is visible");
+
+        assert_eq!(column(&short), column(&long));
+        assert!(short.text.len() <= crate::ui::COLUMNS);
+        assert!(long.text.len() <= crate::ui::COLUMNS);
+    }
+
+    #[test]
+    fn long_menu_values_remain_visible_by_using_the_available_label_space() {
+        let page = Page {
+            at: Row::Trainer(T::GameCheat),
+            typed: String::new(),
+            kind: Kind::Whole,
+            note: String::new(),
+            seen: (false, 0, 0),
+            car: 0,
+            vehicle: 0,
+            weapon: 0,
+            place: 0,
+            weather: 0,
+            game: 0,
+        };
+        let value = "< WESTERN ZOMBIE BOBBER > 44/62 ENTER";
+        let line = page.line(Row::Trainer(T::GameCheat), "GAME CHEAT", value);
+
+        assert!(line.text.ends_with(value));
+        assert!(line.text.len() <= crate::ui::COLUMNS);
     }
 }
