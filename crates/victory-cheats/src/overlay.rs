@@ -208,7 +208,7 @@ fn paint(w: HWND) {
                 while j < text.len() && line.fg.get(j).copied().unwrap_or(Tone::Label) == tone {
                     j += 1;
                 }
-                SelectObject(mem, if matches!(tone, Tone::Title | Tone::Picked) { bold } else { font });
+                SelectObject(mem, if matches!(tone, Tone::Title | Tone::Picked | Tone::Section) { bold } else { font });
                 SetTextColor(mem, rgb(tone));
                 TextOutW(mem, x0 + i as i32 * cw, y, text[i..].as_ptr(), (j - i) as i32);
                 i = j;

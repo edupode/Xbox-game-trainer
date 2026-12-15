@@ -161,6 +161,8 @@ const SET_EVERYONE_IGNORE_PLAYER: Native = native("SET_EVERYONE_IGNORE_PLAYER", 
 const SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER: Native = native("SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER", 0x0450_7FD0, 0x1430_8F21_7766_3DBB);
 /// (player's ped), each frame.
 const SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME: Native = native("SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME", 0x03E9_0040, 0xD0E2_14F5_2A3E_6759);
+/// (player's ped), each frame; GTA VI native data: https://gta6.gg/natives/0x8192C08DE98AD255
+const SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME: Native = native("SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME", 0x03E8_FE80, 0x8192_C08D_E98A_D255);
 /// (centre as a vector, radius).
 const STOP_FIRE_IN_RANGE: Native = native("STOP_FIRE_IN_RANGE", 0x03C1_74E0, 0x42BD_E8F7_24C7_0DB8);
 const CANCEL_ALL_POLICE_REPORTS: Native = native("CANCEL_ALL_POLICE_REPORTS", 0x04BF_26C0, 0x898F_4E90_4B06_F050);
@@ -169,7 +171,7 @@ const SET_PED_WETNESS_AMOUNT: Native = native("_SET_PED_WETNESS_AMOUNT", 0x04BD_
 /// (script name's joaat) -> whether the game has such a script.
 const DOES_SCRIPT_WITH_NAME_HASH_EXIST: Native = native("DOES_SCRIPT_WITH_NAME_HASH_EXIST", 0x0446_8C70, 0x609D_7D7B_5CB1_768B);
 const DENSITY: [Native; 5] = [AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY];
-const NATIVES: [Native; 51] = [
+const NATIVES: [Native; 52] = [
     SET_ENTITY_INVINCIBLE, SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED, SET_VEHICLE_STRONG, SET_VEHICLE_WHEELS_CAN_BREAK, SET_VEHICLE_DIRT_LEVEL,
     SET_VEHICLE_MUD_LEVEL, SET_VEHICLE_IS_STOLEN, SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER, SET_VEHICLE_INFLUENCES_WANTED_LEVEL, SET_VEHICLE_DOORS_LOCKED,
     SET_PED_DRUNKNESS, SET_PED_GRAVITY, SET_EVERYONE_IGNORE_PLAYER, SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER, SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME,
@@ -179,7 +181,7 @@ const NATIVES: [Native; 51] = [
     SET_PED_CAN_RAGDOLL, SET_ENTITY_VISIBLE, SET_VEHICLE_TYRES_CAN_BURST, SET_VEHICLE_FIXED, ADD_EXPLOSION, EXPLODE_VEHICLE, EXPLODE_PED_HEAD,
     SET_PED_MAX_TIME_UNDERWATER, MODIFY_VEHICLE_TOP_SPEED, SET_PED_AS_GROUP_MEMBER, GET_PED_GROUP_INDEX, IS_PED_JUMPING, SET_ENTITY_VELOCITY,
     SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE, SET_PED_CONFIG_FLAG, SET_ENTITY_ALPHA, RESET_ENTITY_ALPHA, SET_WIND_SPEED, TASK_HANDS_UP, TASK_COWER,
-    GET_GAMEPLAY_CAM_ROT,
+    GET_GAMEPLAY_CAM_ROT, SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME,
 ];
 /// The type constant `_GIVE_WEAPON_COLLECTION_TO_PED` takes last (the scripts' own form).
 const COLLECTION_TYPE: u64 = 0x0665_32DD;
@@ -350,9 +352,12 @@ const WEATHER_NAMES: [(u32, &str); 15] = [
     (0xC91A_3202, "HALLOWEEN"),
 ];
 
-/// Rounds a weapon given has, and how far noclip goes a second (walking, with Shift).
+/// Rounds a weapon given has, and noclip speed in metres per second (normal and with Shift).
 const AMMO: i32 = 9999;
 const NOCLIP_SPEED: [f32; 2] = [8.0, 32.0];
+const NOCLIP_PRECISION_SPEED: f32 = 2.0;
+/// Toggles backed by natives whose effect expires at the end of the current frame.
+const FRAME_TOGGLES: [Toggle; 2] = [Toggle::PeopleFlee, Toggle::NeutralPedsFlee];
 pub const SLOW_SCALES: [f32; 4] = [1.0, 0.5, 0.3, 0.15];
 const CLEAR_RADIUS: f32 = 80.0;
 const BOOST_SPEED: f32 = 45.0;
@@ -505,10 +510,11 @@ pub enum Toggle {
     Unflinching,
     NakedMe,
     NakedWorld,
+    NeutralPedsFlee,
 }
 
 impl Toggle {
-    pub const ALL: [Toggle; 22] = [
+    pub const ALL: [Toggle; 23] = [
         Toggle::Noclip,
         Toggle::FreezeClock,
         Toggle::CarNoDamage,
@@ -531,11 +537,12 @@ impl Toggle {
         Toggle::Unflinching,
         Toggle::NakedMe,
         Toggle::NakedWorld,
+        Toggle::NeutralPedsFlee,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
-            Toggle::Noclip => "NOCLIP (WASD, SPACE/CTRL, SHIFT 4X)",
+            Toggle::Noclip => "NOCLIP (WASD, SPACE/CTRL, SHIFT/ALT)",
             Toggle::FreezeClock => "FREEZE TIME",
             Toggle::CarNoDamage => "VEHICLE TAKES NO DAMAGE",
             Toggle::NoRagdoll => "NEVER FALL OVER",
@@ -557,6 +564,7 @@ impl Toggle {
             Toggle::Unflinching => "SHRUG OFF HITS (NO FLINCHING)",
             Toggle::NakedMe => "18+ NAKED (ADULTS ONLY)",
             Toggle::NakedWorld => "18+ EVERYONE NAKED (ADULTS ONLY)",
+            Toggle::NeutralPedsFlee => "NEUTRAL PEDS FLEE",
         }
     }
 
@@ -586,11 +594,12 @@ impl Toggle {
             Toggle::Ghost => &[SET_ENTITY_ALPHA.site, RESET_ENTITY_ALPHA.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::Unflinching => &[SET_PED_CONFIG_FLAG.site, super::ENTITY_TO_SCRIPT_HANDLE],
             Toggle::NakedMe | Toggle::NakedWorld => naked::NEEDS,
+            Toggle::NeutralPedsFlee => &[SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME.site, super::ENTITY_TO_SCRIPT_HANDLE],
         }
     }
 }
 
-static TOGGLES: [AtomicBool; 22] = [const { AtomicBool::new(false) }; 22];
+static TOGGLES: [AtomicBool; 23] = [const { AtomicBool::new(false) }; 23];
 /// The ped config flags Open Menyoo sets to keep the player on a bike or in a car through a crash, each with the
 /// value it takes when on (the opposite when off): 3, 90, 125, 1107 on; 21 and 37 off.
 const BIKE_GRIP_FLAGS: &[(u64, bool)] = &[(3, true), (21, false), (37, false), (90, true), (125, true), (1107, true)];
@@ -637,14 +646,18 @@ fn apply_wind(now: u64) {
     call(SET_WIND_SPEED, &mut [fcell(w)]);
 }
 
-/// The unit vector the camera looks along, from its rotation in degrees (pitch, roll, yaw).
+/// The camera's horizontal heading from its rotation in degrees (pitch, roll, yaw).
 fn cam_dir(rot: [f32; 3]) -> [f32; 3] {
-    let (p, y) = (rot[0].to_radians(), rot[2].to_radians());
-    [-y.sin() * p.cos(), y.cos() * p.cos(), p.sin()]
+    let y = rot[2].to_radians();
+    [-y.sin(), y.cos(), 0.0]
 }
 
-/// Noclip's direction for the keys held (W, A, S, D) with the camera looking along `dir`: W and S along the line
-/// of sight (up and down with it), A and D level to its sides. Diagonals keep the same speed as straight movement.
+fn noclip_speed(shift: bool, precision: bool) -> f32 {
+    if precision { NOCLIP_PRECISION_SPEED } else { NOCLIP_SPEED[usize::from(shift)] }
+}
+
+/// Noclip's level direction for W, A, S and D from the camera heading. Vertical controls are independent.
+/// Diagonals keep the same speed as straight movement.
 fn fly_step(dir: [f32; 3], w: bool, a: bool, s: bool, d: bool) -> [f32; 3] {
     let along = f32::from(u8::from(w)) - f32::from(u8::from(s));
     let side = f32::from(u8::from(d)) - f32::from(u8::from(a));
@@ -2287,6 +2300,7 @@ pub(super) fn service(ped: usize, now: u64) {
             note(format!("cleared {} vehicles and {} people", s.cleared.0, s.cleared.1));
         }
     }
+    frame_switches(ped);
     noclip(&mut s, ped, now);
     super_jump(ped);
     if now.saturating_sub(s.checked) < 500 {
@@ -2370,7 +2384,7 @@ fn new_switches(ped: usize) {
     let car = ped_vehicle(ped).and_then(handle);
     for t in [
         Toggle::NoRagdoll, Toggle::Invisible, Toggle::InfiniteBreath, Toggle::TyresProof, Toggle::AutoRepair, Toggle::FastCar,
-        Toggle::StrongCar, Toggle::CleanCar, Toggle::Drunk, Toggle::NoGravity, Toggle::Ignored, Toggle::PeopleFlee, Toggle::FastHeal,
+        Toggle::StrongCar, Toggle::CleanCar, Toggle::Drunk, Toggle::NoGravity, Toggle::Ignored, Toggle::FastHeal,
         Toggle::BikeGrip, Toggle::Ghost, Toggle::Unflinching,
     ] {
         if !available(t) {
@@ -2405,7 +2419,6 @@ fn new_switches(ped: usize) {
             Toggle::Drunk => call(SET_PED_DRUNKNESS, &mut [h[0], h[1], u64::from(on), fcell(if on { 1.0 } else { 0.0 })]),
             Toggle::NoGravity => call(SET_PED_GRAVITY, &mut [h[0], h[1], u64::from(!on)]),
             Toggle::Ignored => call(SET_EVERYONE_IGNORE_PLAYER, &mut [h[0], h[1], u64::from(on)]),
-            Toggle::PeopleFlee if on => call(SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME, &mut [h[0], h[1]]),
             Toggle::FastHeal => call(SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER, &mut [0, fcell(if on { 20.0 } else { 1.0 })]),
             Toggle::BikeGrip => {
                 call(SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE, &mut [h[0], h[1], u64::from(on)]);
@@ -2429,6 +2442,23 @@ fn new_switches(ped: usize) {
     APPLIED.store(now_applied, Ordering::Relaxed);
 }
 
+/// Reapply every-frame toggles before the service's slower persistent-toggle pass.
+fn frame_switches(ped: usize) {
+    for t in FRAME_TOGGLES {
+        if !is_on(t) || !available(t) {
+            continue;
+        }
+        let native = match t {
+            Toggle::PeopleFlee => SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME,
+            Toggle::NeutralPedsFlee => SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME,
+            _ => continue,
+        };
+        if let Some(h) = handle(ped) {
+            call(native, &mut [h[0], h[1]]);
+        }
+    }
+}
+
 /// Noclip: the player (or the vehicle) held in the air and moved by the keys, through walls.
 fn noclip(s: &mut State, ped: usize, now: u64) {
     let on = is_on(Toggle::Noclip) && available(Toggle::Noclip);
@@ -2450,8 +2480,8 @@ fn noclip(s: &mut State, ped: usize, now: u64) {
     let dt = (now.saturating_sub(last).min(100) as f32) / 1000.0;
     let menu = crate::cheats::CHEATS_OPEN.load(Ordering::Relaxed);
     if !menu && our_window() {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_SHIFT, VK_SPACE};
-        let speed = NOCLIP_SPEED[usize::from(key_down(i32::from(VK_SHIFT)))] * dt;
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_MENU, VK_SHIFT, VK_SPACE};
+        let speed = noclip_speed(key_down(i32::from(VK_SHIFT)), key_down(i32::from(VK_MENU))) * dt;
         let facing = forward(ent).unwrap_or([0.0, 1.0, 0.0]);
         let (w, a, sd, d) = (key_down(0x57), key_down(0x41), key_down(0x53), key_down(0x44));
         let dz = f32::from(u8::from(key_down(i32::from(VK_SPACE)))) - f32::from(u8::from(key_down(i32::from(VK_LCONTROL))));
@@ -2460,7 +2490,7 @@ fn noclip(s: &mut State, ped: usize, now: u64) {
         at = [at[0] + v[0] * speed, at[1] + v[1] * speed, at[2] + v[2] * speed];
     }
     if s.noclip.is_none() {
-        note("noclip on: WASD, SPACE/CTRL; hold SHIFT for 4x speed".to_owned());
+        note("noclip on: WASD level, SPACE/CTRL vertical; SHIFT fast, ALT precision".to_owned());
     }
     set_position(ent, at);
     s.noclip = Some((at, now));
@@ -2476,13 +2506,43 @@ mod tests {
 
     #[test]
     fn noclip_flies_where_the_camera_looks() {
-        // Looking north and 90 degrees up: W goes straight up, S straight down.
+        // Pitch does not tilt WASD. Space and Ctrl handle vertical flight separately.
         assert!(close(fly_step(cam_dir([0.0, 0.0, 0.0]), true, false, false, false), [0.0, 1.0, 0.0]));
-        assert!(close(fly_step(cam_dir([90.0, 0.0, 0.0]), true, false, false, false), [0.0, 0.0, 1.0]));
-        assert!(close(fly_step(cam_dir([90.0, 0.0, 0.0]), false, false, true, false), [0.0, 0.0, -1.0]));
+        assert!(close(fly_step(cam_dir([90.0, 0.0, 0.0]), true, false, false, false), [0.0, 1.0, 0.0]));
+        assert!(close(fly_step(cam_dir([-90.0, 0.0, 0.0]), false, false, true, false), [0.0, -1.0, 0.0]));
         // D goes to the camera's right, level, whatever the pitch; nothing held, nothing moves.
         assert!(close(fly_step(cam_dir([45.0, 0.0, 0.0]), false, false, false, true), [1.0, 0.0, 0.0]));
         assert!(close(fly_step(cam_dir([0.0, 0.0, 0.0]), false, false, false, false), [0.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn noclip_speed_has_sprint_and_precision_modes() {
+        assert_eq!(noclip_speed(false, false), 8.0);
+        assert_eq!(noclip_speed(true, false), 32.0);
+        assert_eq!(noclip_speed(false, true), 2.0);
+        assert_eq!(noclip_speed(true, true), 2.0, "precision mode wins when both modifiers are held");
+    }
+
+    #[test]
+    fn frame_toggles_include_the_per_frame_people_flee_cheat() {
+        assert!(FRAME_TOGGLES.contains(&Toggle::PeopleFlee));
+        assert!(FRAME_TOGGLES.contains(&Toggle::NeutralPedsFlee));
+        assert!(!FRAME_TOGGLES.contains(&Toggle::NoRagdoll));
+    }
+
+    #[test]
+    fn native_handlers_are_unique_and_the_neutral_flee_native_is_checked() {
+        let names: std::collections::HashSet<_> = NATIVES.iter().map(|n| n.site.name).collect();
+        let rvas: std::collections::HashSet<_> = NATIVES.iter().map(|n| n.site.rva).collect();
+        let hashes: std::collections::HashSet<_> = NATIVES.iter().map(|n| n.hash).collect();
+        assert_eq!(names.len(), NATIVES.len());
+        assert_eq!(rvas.len(), NATIVES.len());
+        assert_eq!(hashes.len(), NATIVES.len());
+        assert!(NATIVES.iter().all(|n| n.site.rva > 0x0100_0000 && n.hash != 0));
+        assert!(Toggle::NeutralPedsFlee
+            .needs()
+            .iter()
+            .any(|site| site.name == SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME.site.name));
     }
 
     #[test]

@@ -42,12 +42,12 @@ It works with every VIctory build, without changing any of the build's files:
 | Section | Cheats |
 |---|---|
 | **Money** | **Up to $50,000,000 in your pocket** (type it, or +$1,000,000), kept in your saves · a minus takes money away |
-| **Player** | Invincible · infinite ammo · infinite stamina · never wanted · run speed up to 2x · heal now · wanted level 0-6 · noclip (fly through walls, where the camera looks) · never fall over · **never fall off bikes** · **shrug off hits** · **ghost** · invisible · breathe under water · super jump · heal fast · drunk · no gravity · everyone ignores you · dry off · call off the police reports |
+| **Player** | Invincible · infinite ammo · infinite stamina · never wanted · run speed up to 2x · heal now · wanted level 0-6 · noclip (WASD level, Space/Ctrl vertical, Shift fast, Alt precise) · never fall over · **never fall off bikes** · **shrug off hits** · **ghost** · invisible · breathe under water · super jump · heal fast · drunk · no gravity · everyone ignores you · dry off · call off the police reports |
 | **Weapons** | Give all weapons · any weapon by name (93) |
 | **Vehicles** | Spawn any vehicle by name (327) · the game's 8 cheat cars · repair · flip upright · boost · no damage · bulletproof tyres · car repairs itself · faster car · unbreakable car (no dents) · car always clean · make this car yours · unlock the cars around |
 | **Teleport** | To the map waypoint · 10 m ahead · save places and go back to them · home mailbox, home safe and a product stash for every player |
 | **World** | Time of day · freeze time · any weather · **wind 0-40 m/s** · slow motion · **people and traffic density** (fewer = more FPS) · put out the fires around |
-| **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area · bodyguards · blow up the cars around · explosion ahead · pop the heads around · **hands up, everyone** · **everyone cowers** · people run from you |
+| **Chaos** | Arm everyone · riot · everyone attacks you · throw the cars or the people up · clear the area · bodyguards · blow up the cars around · explosion ahead · pop the heads around · **hands up, everyone** · **everyone cowers** · people run from you · neutral pedestrians flee |
 | **18+ (adults only)** | ⚠️ **Nudity. For adult players only (18+).** Take your clothes off · everyone around naked. Only characters the game names as adults are ever undressed, never children; anyone else stays dressed |
 | **Memory** | Search the game's memory for a value, keep it, set it, freeze it · named values from `cheats.txt` |
 

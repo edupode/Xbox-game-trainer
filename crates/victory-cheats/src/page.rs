@@ -251,7 +251,7 @@ const SECTIONS: [(&str, &[T]); 8] = [
     ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2), T::Toggle(10), T::Toggle(6), T::Toggle(7), T::Toggle(9), T::Toggle(11), T::CarMine, T::UnlockCars]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
     ("WORLD", &[T::Density, T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Wind, T::Slow, T::PutOutFires]),
-    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::Toggle(15), T::Bodyguards, T::LaunchCars, T::LaunchPeople, T::ExplodeCars, T::Explosion, T::PopHeads, T::HandsUp, T::Cower, T::Clear]),
+    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::Toggle(15), T::Toggle(22), T::Bodyguards, T::LaunchCars, T::LaunchPeople, T::ExplodeCars, T::Explosion, T::PopHeads, T::HandsUp, T::Cower, T::Clear]),
     ("18+ ADULTS ONLY: NUDITY", &[T::Toggle(20), T::Toggle(21)]),
     ("GAME CHEATS (THE FINAL GAME'S 62)", &[T::GameCheat]),
 ];
@@ -268,6 +268,23 @@ fn round(i: usize, by: isize, len: usize) -> usize {
 /// The first name after `i` starting with `letter` (round), else `i`.
 fn jump(names: &[String], i: usize, letter: char) -> usize {
     (1..=names.len()).map(|k| (i + k) % names.len()).find(|&j| names[j].starts_with(letter)).unwrap_or(i)
+}
+
+fn section_line(text: &str) -> Line {
+    let mut line = Line::new(Tone::Rule);
+    line.push("  [", Tone::Muted);
+    line.push(text, Tone::Section);
+    line.push(" ]", Tone::Muted);
+    line
+}
+
+fn value_tone(value: &str) -> Tone {
+    match value {
+        "ON" | "< ON >" => Tone::Live,
+        "OFF" | "< OFF >" => Tone::Muted,
+        "NOT IN THIS VERSION" | "NOT LOADED" => Tone::Locked,
+        _ => Tone::Value,
+    }
 }
 
 const NARROWS: [(&str, Narrow); 4] = [
@@ -911,7 +928,7 @@ impl Page {
         let label_columns = LABEL_COLUMNS.min(crate::ui::COLUMNS.saturating_sub(2 + value.chars().count()));
         let label: String = text.chars().take(label_columns).collect();
         line.push(&format!("{label:<label_columns$}"), if picked { Tone::Picked } else { Tone::Label });
-        line.push(value, Tone::Value);
+        line.push(value, value_tone(value));
         line
     }
 
@@ -919,12 +936,13 @@ impl Page {
     pub(super) fn rows(&self) -> Vec<Line> {
         let mut out = vec![
             title_line(crate::TITLE, "F8 OR ESC CLOSES"),
-            Line::plain(" TYPE THE VALUE THE GAME SHOWS, ENTER SEARCHES MEMORY FOR IT", Tone::Muted, Tone::Back),
+            Line::plain(" STORY MODE   UP/DOWN NAVIGATE   ENTER SELECTS", Tone::Muted, Tone::Back),
             Line::new(Tone::Back),
         ];
-        out.push(Line::plain(&format!(" TRAINER: {}", trainer::status()), Tone::Muted, Tone::Back));
+        let status = trainer::status();
+        out.push(Line::plain(&format!(" TRAINER: {status}"), if status == "READY" { Tone::Live } else { Tone::Changed }, Tone::Back));
         for (section, lines) in SECTIONS {
-            out.push(Line::plain(&format!(" - {section} -"), Tone::Note, Tone::Back));
+            out.push(section_line(section));
             for &l in lines {
                 out.push(self.trainer_line(l));
             }
@@ -933,7 +951,8 @@ impl Page {
         let table: Vec<(String, Option<usize>, cheats::Kind, Option<f64>, bool)> =
             cheats::table().iter().map(|c| (c.name.clone(), c.path.resolve(), c.kind, c.value, c.frozen.is_some())).collect();
         if !table.is_empty() {
-            out.push(Line::plain(" CHEATS.TXT   ENTER SETS/SWITCHES  LEFT/RIGHT FREEZES", Tone::Muted, Tone::Back));
+            out.push(section_line("CHEATS.TXT"));
+            out.push(Line::plain(" ENTER SETS/SWITCHES   LEFT/RIGHT FREEZES", Tone::Muted, Tone::Back));
             for (i, (name, at, kind, value, frozen)) in table.iter().enumerate() {
                 let name: String = name.chars().filter(|c| c.is_ascii()).take(28).collect();
                 let shown = match (value, at) {
@@ -951,6 +970,8 @@ impl Page {
         let s = cheats::search();
         let running = s.running.load(Ordering::Relaxed);
         let found = s.found.lock().unwrap_or_else(|e| e.into_inner());
+        out.push(section_line("MEMORY SEARCH"));
+        out.push(Line::plain(" TYPE THE VALUE THE GAME SHOWS, THEN ENTER", Tone::Muted, Tone::Back));
         out.push(self.line(Row::Kind, "KIND OF VALUE", &format!("< {} >", self.kind.name())));
         out.push(self.line(Row::Value, "VALUE (TYPE IT)", &format!("{}_", self.typed)));
         out.push(self.line(Row::New, "NEW SEARCH", ""));
@@ -979,7 +1000,8 @@ impl Page {
         drop(found);
         let kept = cheats::kept().clone();
         if !kept.is_empty() {
-            out.push(Line::plain(" KEPT VALUES   ENTER SETS  LEFT/RIGHT FREEZES  DEL FORGETS  W WATCHES", Tone::Muted, Tone::Back));
+            out.push(section_line("KEPT VALUES"));
+            out.push(Line::plain(" ENTER SETS  LEFT/RIGHT FREEZES  DEL FORGETS  W WATCHES", Tone::Muted, Tone::Back));
             if crate::cheatwatch::watching() {
                 let (total, hits) = crate::cheatwatch::hits();
                 let (base, _) = cheats::image();
@@ -994,7 +1016,7 @@ impl Page {
         }
         let mods: Vec<(String, Option<bool>)> = cheats::mod_lines().iter().map(|l| (l.name.clone(), l.on)).collect();
         if !mods.is_empty() {
-            out.push(Line::plain(" MODS", Tone::Muted, Tone::Back));
+            out.push(section_line("MODS"));
             for (i, (name, on)) in mods.iter().enumerate() {
                 let v = match on {
                     Some(true) => "< ON >",
@@ -1020,7 +1042,7 @@ impl Page {
             out.push(Line::new(Tone::Back));
         }
         out.push(Line::plain(if self.note.is_empty() { crate::CREDITS_LINE } else { &self.note }, Tone::Note, Tone::Back));
-        out.push(Line::plain(" ENTER DOES  LEFT/RIGHT CHANGES  A-Z, PGUP/PGDN IN LISTS", Tone::Muted, Tone::Back));
+        out.push(Line::plain(" ENTER ACTION  LEFT/RIGHT CHANGE  A-Z/PGUP/PGDN LISTS", Tone::Muted, Tone::Back));
         out
     }
 }
@@ -1028,6 +1050,10 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_page(at: Row) -> Page {
+        Page { at, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0), car: 0, vehicle: 0, weapon: 0, place: 0, weather: 0, game: 0 }
+    }
 
     #[test]
     fn the_game_cheats_point_at_lines_that_exist() {
@@ -1046,19 +1072,7 @@ mod tests {
 
     #[test]
     fn menu_values_share_a_column_even_when_labels_differ_in_length() {
-        let page = Page {
-            at: Row::Trainer(T::Switch(0)),
-            typed: String::new(),
-            kind: Kind::Whole,
-            note: String::new(),
-            seen: (false, 0, 0),
-            car: 0,
-            vehicle: 0,
-            weapon: 0,
-            place: 0,
-            weather: 0,
-            game: 0,
-        };
+        let page = test_page(Row::Trainer(T::Switch(0)));
         let short = page.line(Row::Trainer(T::Switch(0)), "INVINCIBLE", "< ON >");
         let long = page.line(Row::Trainer(T::Switch(1)), "NEVER FALL OFF BIKES (NO WINDSCREEN)", "< ON >");
         let column = |line: &Line| line.text.find("< ON >").expect("value is visible");
@@ -1070,23 +1084,31 @@ mod tests {
 
     #[test]
     fn long_menu_values_remain_visible_by_using_the_available_label_space() {
-        let page = Page {
-            at: Row::Trainer(T::GameCheat),
-            typed: String::new(),
-            kind: Kind::Whole,
-            note: String::new(),
-            seen: (false, 0, 0),
-            car: 0,
-            vehicle: 0,
-            weapon: 0,
-            place: 0,
-            weather: 0,
-            game: 0,
-        };
+        let page = test_page(Row::Trainer(T::GameCheat));
         let value = "< WESTERN ZOMBIE BOBBER > 44/62 ENTER";
         let line = page.line(Row::Trainer(T::GameCheat), "GAME CHEAT", value);
 
         assert!(line.text.ends_with(value));
+        assert!(line.text.len() <= crate::ui::COLUMNS);
+    }
+
+    #[test]
+    fn menu_states_use_distinct_live_off_and_unavailable_colors() {
+        let page = test_page(Row::Trainer(T::Switch(0)));
+        let on = page.line(Row::Trainer(T::Switch(0)), "INVINCIBLE", "< ON >");
+        let off = page.line(Row::Trainer(T::Switch(1)), "INFINITE AMMO", "< OFF >");
+        let unavailable = page.line(Row::Trainer(T::Toggle(0)), "NOCLIP", "NOT IN THIS VERSION");
+
+        assert!(on.fg[on.text.find("< ON >").unwrap()..].iter().all(|&tone| tone == Tone::Live));
+        assert!(off.fg[off.text.find("< OFF >").unwrap()..].iter().all(|&tone| tone == Tone::Muted));
+        assert!(unavailable.fg[unavailable.text.find("NOT IN THIS VERSION").unwrap()..].iter().all(|&tone| tone == Tone::Locked));
+    }
+
+    #[test]
+    fn section_rows_have_a_full_width_background_and_clear_label() {
+        let line = section_line("MEMORY SEARCH");
+        assert_eq!(line.bg, Tone::Rule);
+        assert!(line.text.contains("[MEMORY SEARCH ]"));
         assert!(line.text.len() <= crate::ui::COLUMNS);
     }
 }
