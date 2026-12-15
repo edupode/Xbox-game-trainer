@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-09T18:56:34Z",
+  "updated": "2026-12-15T21:47:40Z",
   "mods": [
     {
       "id": "body-swap",
@@ -246,10 +246,10 @@
       ],
       "min_launcher": "1.7.0",
       "conflicts": [],
-      "version": "1.0.0",
-      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-superpowers-v1.0.0/superpowers.dll",
-      "sha256": "802901aae80aeedaea94b8e922cfb948070956497658116307635fee99415910",
-      "size": 271872
+      "version": "1.0.1",
+      "file": "https://github.com/edupode/Xbox-game-trainer/releases/download/mod-superpowers-v1.0.1/superpowers.dll",
+      "sha256": "a1c73e49ef32dbfe24477b0a22f71bd5ae400a3c6313927bc6d4a2d8e3633f59",
+      "size": 273408
     },
     {
       "id": "zombies",
