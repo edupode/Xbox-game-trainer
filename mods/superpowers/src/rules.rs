@@ -29,10 +29,11 @@ fn key(ini: &Ini, name: &str, default: u16) -> u16 {
 impl Config {
     pub fn from_ini(ini: &Ini) -> Config {
         Config {
-            laser_key: key(ini, "laser_key", 0x58),
-            smash_key: key(ini, "smash_key", 0x5A),
+            // Keep the default bindings away from VODKA's classic Z aim / X fire controls.
+            laser_key: key(ini, "laser_key", 0x79), // F10
+            smash_key: key(ini, "smash_key", 0x78), // F9
             fly_key: key(ini, "fly_key", 0x47),
-            invincible: ini.get_bool("invincible", true),
+            invincible: ini.get_bool("invincible", false),
             laser_weapon: ini.get_str("laser_weapon", "weaponspec_sniper_heavy_default").to_string(),
             laser_damage: ini.get_f32("laser_damage", 250.0).clamp(1.0, 10_000.0) as u32,
             laser_range: ini.get_f32("laser_range", 150.0).clamp(10.0, 500.0),

@@ -43,14 +43,19 @@ fn only_what_is_inside_the_radius_and_not_the_player_is_hit() {
 #[test]
 fn the_ini_sets_keys_and_strengths_within_bounds() {
     let c = Config::from_ini(&Ini::parse(""));
-    assert_eq!((c.laser_key, c.smash_key, c.fly_key), (0x58, 0x5A, 0x47), "X, Z and G by default");
-    assert!(c.invincible);
+    assert_eq!((c.laser_key, c.smash_key, c.fly_key), (0x79, 0x78, 0x47), "F10, F9 and G by default");
+    assert_ne!(c.laser_key, 0x58, "the laser must not steal VODKA's X fire key");
+    assert_ne!(c.smash_key, 0x5A, "the shockwave must not trigger on VODKA's Z aim key");
+    assert!(!c.invincible, "invincibility is opt-in so it does not persist silently");
     assert_eq!(c.laser_weapon, "weaponspec_sniper_heavy_default");
     let c = Config::from_ini(&Ini::parse("laser_key = MOUSE3\nsmash_radius = 500\nfly_speed = 0\ninvincible = off\n"));
     assert_eq!(c.laser_key, 0x04);
     assert_eq!(c.smash_radius, 40.0, "the radius is at most 40 m");
     assert_eq!(c.fly_speed, 5.0, "flight is at least 5 m/s");
     assert!(!c.invincible);
+    let rebound = Config::from_ini(&Ini::parse("laser_key = X\nsmash_key = Z\ninvincible = on\n"));
+    assert_eq!((rebound.laser_key, rebound.smash_key), (0x58, 0x5A), "custom keys remain available");
+    assert!(rebound.invincible, "invincibility remains available as an opt-in");
     let bad = Config::from_ini(&Ini::parse("smash_key = NOPE\n"));
-    assert_eq!(bad.smash_key, 0x5A, "an unknown key keeps the default");
+    assert_eq!(bad.smash_key, 0x78, "an unknown key keeps the F9 default");
 }

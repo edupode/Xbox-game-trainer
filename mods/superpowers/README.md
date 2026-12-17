@@ -11,18 +11,18 @@ its vectors take two cells, its natives other hashes and its weapons other names
 | Key | Power |
 |---|---|
 | **G** | Flight on or off. **W** flies where the camera looks, **SHIFT** twice as fast; without W you hover. |
-| **X** (held) | The eye laser: bullets of a heavy sniper from just ahead of your eyes, where the camera looks. |
-| **Z** | A shockwave: on foot, up to 24 ambient people and cars within 15 m. Half a second between uses. |
+| **F10** (held) | The eye laser: bullets of a heavy sniper from just ahead of your eyes, where the camera looks. |
+| **F9** | A shockwave: on foot, up to 24 ambient people and cars within 15 m. Half a second between uses. |
 
 Keys only work while the game's window is in front.
 
 ## superpowers.ini (beside superpowers.dll, optional)
 
 ```ini
-laser_key = X          ; any letter, digit, F1-F12, NUMPAD0-9, SPACE, SHIFT, CTRL, ALT, MOUSE1-5
-smash_key = Z
+laser_key = F10        ; any letter, digit, F1-F12, NUMPAD0-9, SPACE, SHIFT, CTRL, ALT, MOUSE1-5
+smash_key = F9
 fly_key = G
-invincible = on
+invincible = off       ; turn on only when wanted
 laser_weapon = weaponspec_sniper_heavy_default   ; a weapon name of the game
 laser_damage = 250
 laser_range = 150      ; metres (10 to 500)
