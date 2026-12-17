@@ -1797,13 +1797,13 @@ fn set_weather(hash: u32) -> bool {
 
 // --- Keys, read on the game's thread (noclip) -------------------------------------------------------
 
-fn key_down(vk: i32) -> bool {
+pub(super) fn key_down(vk: i32) -> bool {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     // SAFETY: a plain query.
     unsafe { GetAsyncKeyState(vk) < 0 }
 }
 
-fn our_window() -> bool {
+pub(super) fn our_window() -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     let mut process = 0;
     // SAFETY: plain queries; room for the answer.
