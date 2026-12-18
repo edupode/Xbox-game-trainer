@@ -1110,7 +1110,7 @@ mod tests {
     use super::*;
 
     fn test_page(at: Row) -> Page {
-        Page { at, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0), car: 0, vehicle: 0, weapon: 0, place: 0, weather: 0, game: 0 }
+        Page { at, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0), car: 0, vehicle: 0, weapon: 0, place: 0, weather: 0, npc: 0, game: 0 }
     }
 
     #[test]

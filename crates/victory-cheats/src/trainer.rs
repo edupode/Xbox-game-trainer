@@ -674,6 +674,7 @@ pub fn install(dir: &Path) {
     // The one game-thread hook the trainer and the mods share: the first of them puts the jump in, the rest register.
     match vi_game::thread::attach(base, on_game_thread, std::ptr::null_mut()) {
         Ok(how) => {
+            vodka_aim::install(base);
             HOOKED.store(true, Ordering::Relaxed);
             tracing::warn!(?how, "trainer: on the game's cheat-input handler (image+{:#x})", CHEAT_PROCESS_PAD_INPUT.rva);
         }
@@ -718,6 +719,7 @@ extern "C" fn on_game_thread(_: *mut std::ffi::c_void) {
     static WORK: Mutex<Work> = Mutex::new(Work::new());
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if let Ok(mut w) = WORK.try_lock() {
+            vodka_aim::update();
             w.service(now);
         }
     }));
@@ -1089,6 +1091,7 @@ impl Work {
 }
 
 pub mod more;
+mod vodka_aim;
 
 #[cfg(test)]
 mod tests {
