@@ -4,10 +4,10 @@
 //! The game sites are from the 1.0.2.1 image and Gamen0ut's weapon research:
 //! https://github.com/ACDevkit/Kerosene/blob/main/research/weapons/NOTES.md
 
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
 
-use vi_game::{hook, mem, native::Native, site, site::Site, world};
+use vi_game::{hook, site, site::Site, world};
 
 const WEAPON_SPREAD: Site = Site {
     name: "weapon base spread",
@@ -23,23 +23,8 @@ const RETICLE_BLOOM: Site = Site {
         0x56, 0x57, 0x48, 0x83, 0xEC, 0x78, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x60,
     ],
 };
-const WEAPON_OWNER_LOOKUP: Site = Site {
-    name: "weapon owner lookup",
-    rva: 0x00C9_1AB0,
-    bytes: &[
-        0x56, 0x48, 0x83, 0xEC, 0x20, 0x31, 0xF6, 0x48, 0x85, 0xC9, 0x74, 0x1B, 0x48, 0x8B, 0x01,
-        0xFF, 0x50, 0x58,
-    ],
-};
 const DETOUR_BYTES: usize = 6;
-const AIM_CAMERA: Native = Native {
-    name: "IS_AIM_CAM_ACTIVE",
-    rva: 0x03CD_4100,
-    hash: 0x46F6_1F88_9670_BA90,
-};
 const AIM_SPREAD_SCALE: f32 = 0.45;
-const WEAPON_OWNER: usize = 0x348;
-const OWNER_PED_GETTER: usize = 0x58;
 
 static IMAGE: OnceLock<(usize, usize)> = OnceLock::new();
 static AIM_PED: AtomicUsize = AtomicUsize::new(0);
@@ -53,15 +38,9 @@ pub(super) fn install(base: usize) {
     {
         return;
     }
-    if ![
-        WEAPON_SPREAD,
-        RETICLE_BLOOM,
-        WEAPON_OWNER_LOOKUP,
-        world::FIND_PLAYER_PED,
-    ]
-    .iter()
-    .all(|s| site::matches(base, s))
-        || !AIM_CAMERA.ok(base)
+    if ![WEAPON_SPREAD, RETICLE_BLOOM, world::FIND_PLAYER_PED]
+        .iter()
+        .all(|s| site::matches(base, s))
     {
         tracing::warn!("VODKA aim: unsupported game code; the correction stays off");
         return;
@@ -93,8 +72,9 @@ pub(super) fn update() {
         return;
     };
     let held = super::more::our_window() && super::more::key_down(b'Z' as i32);
-    let ped = if held && !crate::page::Page::open() && AIM_CAMERA.call_ret(base, &mut [], 1)[0] != 0
-    {
+    // VODKA's classic keyboard binding maps Z to LT, but its aim-camera native can remain false
+    // on the keyboard path. The configured input itself is the reliable signal here.
+    let ped = if held && !crate::page::Page::open() {
         world::player(base).unwrap_or(0)
     } else {
         0
@@ -102,36 +82,12 @@ pub(super) fn update() {
     AIM_PED.store(ped, Ordering::Release);
 }
 
-fn owned_by(weapon: usize, ped: usize) -> bool {
-    let Some(&(base, size)) = IMAGE.get() else {
-        return false;
-    };
-    let Some(owner) = mem::rd_u64(weapon + WEAPON_OWNER).filter(|&p| p != 0) else {
-        return false;
-    };
-    let Some(vtable) = mem::rd_u64(owner as usize).filter(|&p| p != 0) else {
-        return false;
-    };
-    let Some(get_ped) = mem::rd_u64(vtable as usize + OWNER_PED_GETTER) else {
-        return false;
-    };
-    let address = get_ped as usize;
-    if !(base..base.saturating_add(size)).contains(&address) {
-        return false;
-    }
-    // SAFETY: this is the same owner virtual call the original spread getter
-    // uses on its live weapon object; the function is in the checked image.
-    let get_ped: extern "C" fn(u64) -> usize = unsafe { std::mem::transmute(address) };
-    get_ped(owner) == ped
-}
-
 extern "C" fn spread(weapon: usize) -> f32 {
     // SAFETY: the matched function prologue is copied to the trampoline.
     let original: extern "C" fn(usize) -> f32 =
         unsafe { std::mem::transmute(SPREAD_ORIGINAL.load(Ordering::Acquire)) };
     let value = original(weapon);
-    let ped = AIM_PED.load(Ordering::Acquire);
-    adjusted(value, ped != 0 && owned_by(weapon, ped))
+    adjusted(value, AIM_PED.load(Ordering::Acquire) != 0)
 }
 
 extern "C" fn bloom(weapon: usize) -> f32 {
@@ -139,8 +95,7 @@ extern "C" fn bloom(weapon: usize) -> f32 {
     let original: extern "C" fn(usize) -> f32 =
         unsafe { std::mem::transmute(BLOOM_ORIGINAL.load(Ordering::Acquire)) };
     let value = original(weapon);
-    let ped = AIM_PED.load(Ordering::Acquire);
-    adjusted(value, ped != 0 && owned_by(weapon, ped))
+    adjusted(value, AIM_PED.load(Ordering::Acquire) != 0)
 }
 
 fn adjusted(value: f32, active: bool) -> f32 {
@@ -148,6 +103,18 @@ fn adjusted(value: f32, active: bool) -> f32 {
         value * AIM_SPREAD_SCALE
     } else {
         value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aiming_scales_positive_spread_and_bloom_only_while_active() {
+        assert_eq!(adjusted(2.0, true), 0.9);
+        assert_eq!(adjusted(0.0, true), 0.0);
+        assert_eq!(adjusted(2.0, false), 2.0);
     }
 }
 
